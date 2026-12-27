@@ -2,7 +2,9 @@
 
 This repository manages baseline configuration for repositories maintained by [y-writings](https://github.com/y-writings).
 
-It is designed to be used with [driftline](https://github.com/y-writings/driftline) to apply these baseline settings across those repositories.
+It is designed to be used with
+[driftline](https://github.com/y-writings/driftline) to apply these baseline
+settings across those repositories.
 
 ## PR diff statistics
 
@@ -20,7 +22,9 @@ should appear in the pull request template:
 
 ```markdown
 <!-- pr-diff-statistics:start -->
+
 _Statistics are added after the pull request is opened._
+
 <!-- pr-diff-statistics:end -->
 ```
 
@@ -64,3 +68,42 @@ Repository administrators must configure the existing approver GitHub App with:
 To change who may invoke the command, update the login check in
 `.github/workflows/00-comment-approve.yaml`. Keep the full-body equality check for
 `approve` so that prose containing the word does not trigger an approval.
+
+## Requesting a Codex review from Cursor
+
+The [review relay](.github/workflows/request-codex-review.yml) posts
+`@codex review` as the token owner when `cursor[bot]` posts exactly
+`/codex-review` in an open pull request's **Conversation**. A push or a
+comment edit does not request a review. Replies from the token owner and
+Codex cannot trigger another request.
+
+### Repository setup
+
+1. Install the workflow on the default branch and enable GitHub Actions.
+   GitHub only runs `issue_comment` workflows from the default branch.
+2. Connect your GitHub account to Codex and enable
+   [Codex code review](https://learn.chatgpt.com/docs/third-party/github)
+   for this repository. Verify that a manual `@codex review` comment works.
+3. From that account, create a fine-grained personal access token. Select
+   **Only select repositories**, choose just this repository, and grant
+   **Pull requests** → **Read and write**. Set an expiration date.
+4. Under **Settings → Secrets and variables → Actions**, add the token as a
+   **repository secret** named `CODEX_REVIEW_PAT`. Repeat setup separately
+   for each repository using this template. Keep the token out of Cursor.
+
+The workflow gives the default GitHub token no permissions, checks out no
+code and exposes the PAT only to the posting step. That step checks that
+the PR is still open before posting. If the secret is missing or the API
+call fails, check the failed step in Actions and verify the token's scope
+and expiration.
+
+### Example instructions for Cursor
+
+> After opening the PR, post a new Conversation comment containing only
+> `/codex-review`. Check that my account posts one `@codex review` comment
+> and wait for Codex to review the current commit. Address the findings,
+> push the fixes, then post a new `/codex-review` comment and check the
+> review for the new commit. Repeat until the findings are resolved.
+
+The workflow finishes after posting the request. Cursor monitors the
+review and handles any fixes.
