@@ -21,7 +21,7 @@ test("only new comments on open PRs can reach the relay", () => {
   );
   assert.match(
     workflow,
-    /github\.event\.issue\.pull_request && github\.event\.issue\.state == 'open' &&/,
+    /github\.event\.issue\.pull_request &&\s+github\.event\.issue\.state == 'open' &&/,
   );
   assert.match(workflow, /if: steps\.check\.outputs\.matched == 'true'/);
   assert.doesNotMatch(workflow, /actions\/checkout/);

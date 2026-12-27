@@ -5,8 +5,12 @@ on:
 permissions: {}
 jobs:
   relay:
-    if: >-
-      github.event.issue.pull_request && github.event.issue.state == 'open' && github.event.comment.user.login == 'cursor[bot]' && github.event.comment.user.type == 'Bot' && github.event.comment.body == '/codex-review'
+    if: |-
+      github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      github.event.comment.user.login == 'cursor[bot]' &&
+      github.event.comment.user.type == 'Bot' &&
+      github.event.comment.body == '/codex-review'
     runs-on: ubuntu-latest
     steps:
       # Actions string comparisons ignore case. Check the original event before using the PAT.
