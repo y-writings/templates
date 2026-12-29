@@ -1,2 +1,18 @@
 # This TOML file contains project-specific settings.
 # Add project-specific information here.
+
+[tasks.check]
+description = "Run repository tests and shared linters"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+
+node --test tests/*.test.mjs
+actionlint .github/workflows/*
+tombi format --check .
+tombi lint --offline .
+yamlfmt -lint .
+biome check .
+markdownlint-cli2 "**/*.md"
+prettier --check "**/*.md"
+'''
