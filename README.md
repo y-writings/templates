@@ -47,11 +47,14 @@ contains only `y-writings`.
 
 The same workflow also approves an open pull request that changes only
 documentation or non-executable configuration. That job runs on
-`pull_request_target` for `opened`, `synchronize`, `reopened`, and
-`ready_for_review`. It calls `pr-seal-action` with `path-preset: docs-and-config`,
-`require-expected-author` set to false, `auto-merge` set to false, and
-`on-ineligible` set to `skip`. A pull request that changes anything else is left
-unapproved and the job succeeds. The job does not check out the pull request.
+`pull_request` for `opened`, `synchronize`, `reopened`, and
+`ready_for_review`, and only when the head branch is in this repository.
+Public repositories block `pull_request_target` by default, so the job uses
+`pull_request` and skips fork pull requests. It calls `pr-seal-action` with
+`path-preset: docs-and-config`, `require-expected-author` set to false,
+`auto-merge` set to false, and `on-ineligible` set to `skip`. A pull request
+that changes anything else is left unapproved and the job succeeds. The job
+does not check out the pull request.
 
 The workflow only submits an approving review. It does not enable auto-merge or
 merge the pull request, and it does not check out or execute pull request code.
