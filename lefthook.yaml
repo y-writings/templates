@@ -4,8 +4,8 @@ pre-commit:
     betterleaks:
       run: betterleaks git --staged --no-banner --redact=20
     biome:
-      glob: "*.{json,jsonc}"
-      run: biome format --write --files-ignore-unknown=true {staged_files}
+      glob: "*.{json,jsonc,js,mjs,cjs}"
+      run: biome check --write --files-ignore-unknown=true {staged_files}
       stage_fixed: true
     yamlfmt:
       glob: "*.{yaml,yml}"
