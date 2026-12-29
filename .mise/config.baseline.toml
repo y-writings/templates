@@ -42,7 +42,7 @@ run = ["pinact run --check --fix", "dockerfile-pin run --write"]
 [tasks."00:pin:update:pinact"]
 hide = true
 description = "Update GitHub Actions references with pinact"
-run = ["pinact run -update"]
+run = ["pinact run --update"]
 
 [tasks."00:pin:update:docker-pin"]
 hide = true
