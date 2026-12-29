@@ -6,6 +6,11 @@ version: 3
 #   - pattern: */action.yaml
 
 ignore_actions:
+  # pinact cannot update the weekly tag or the untagged commit. Recheck each new SHA.
+  - name: y-writings/pr-diff-lens-action
+    ref: 7e6d5d55c1cd5c74d0361cc94c64fbb364c4d025
+  - name: y-writings/pr-title-action
+    ref: a0e3ef247cea6dbbeb96b52ced711e5aede9bbfb
 
 # - name: slsa-framework/slsa-github-generator/\.github/workflows/generator_generic_slsa3\.yml
 #   ref: v\d+\.\d+\.\d+
