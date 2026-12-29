@@ -54,3 +54,10 @@ test("PR title rules start with defaults and stay repository-owned", async () =>
 	);
 	assert.deepEqual(JSON.parse(config), {});
 });
+
+test("Driftline manages the shared PR title workflow", () => {
+	assert.match(
+		contract,
+		/^semantic-pr-check = \{ path = "\.github\/workflows\/00-semantic-pr-check\.yaml", mode = "managed" \}$/m,
+	);
+});

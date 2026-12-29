@@ -16,12 +16,15 @@ Write the pull request title in the Conventional Commits format:
 <type>[optional scope]: <description>
 ```
 
-Use one of the types accepted by the
-[Semantic PR check](.github/workflows/00-semantic-pr-check.yaml): `build`, `chore`,
+Check [.github/pr-title.json](.github/pr-title.json) on the base branch for
+allowed types, scope requirements and the title length limit. By default,
+scope is optional, the limit is 72 Unicode code points and the types are
+`build`, `chore`,
 `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, or `test`.
-The description must not end with a period.
+Use one space after the colon and a nonempty description
+without a final `.` or `。`.
 
-Examples:
+Examples with the default rules:
 
 ```text
 docs: add pull request contribution guidelines

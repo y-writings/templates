@@ -10,9 +10,19 @@ const workflow = await readFile(
 test("semantic PR check uses pull_request so public repositories can start it", () => {
 	assert.match(workflow, /^on:\n {2}pull_request:\n/m);
 	assert.doesNotMatch(workflow, /pull_request_target/);
-	assert.match(workflow, /permissions:\n {2}pull-requests: read\n/);
 	assert.match(
 		workflow,
 		/types:\n {6}- opened\n {6}- reopened\n {6}- edited\n {6}- synchronize\n/,
+	);
+});
+
+test("semantic-pr uses only the pinned action and repository configuration", () => {
+	assert.match(
+		workflow,
+		/^permissions:\n {2}contents: read\njobs:\n {2}semantic-pr:\n/m,
+	);
+	assert.match(
+		workflow,
+		/ {4}steps:\n {6}- uses: y-writings\/pr-title-action@[0-9a-f]{40}\n {8}with:\n {10}config-path: \.github\/pr-title\.json\n$/,
 	);
 });
