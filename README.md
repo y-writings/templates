@@ -6,6 +6,42 @@ It is designed to be used with
 [driftline](https://github.com/y-writings/driftline) to apply these baseline
 settings across those repositories.
 
+## PR title checks
+
+The managed `.github/workflows/00-semantic-pr-check.yaml` runs
+[`pr-title-action`](https://github.com/y-writings/pr-title-action/tree/a0e3ef247cea6dbbeb96b52ced711e5aede9bbfb)
+as `semantic-pr` when a pull request is opened, reopened, edited or synchronized.
+With `contents: read`, the action fetches `.github/pr-title.json` from the
+base repository at `pull_request.base.sha`. Changes in the pull request itself
+cannot change the rules used to check its title.
+
+Driftline supplies `.github/pr-title.json` as a `template`. Keep `{}` for the
+default types, a 72 Unicode code point limit and optional scope. To require a
+scope, restrict types and raise the limit in one repository, use:
+
+```json
+{
+  "require-scope": true,
+  "types": ["feat", "fix"],
+  "max-length": 80
+}
+```
+
+With `{}`, `fix: 入力を検証` passes. With the example above, it fails because
+the scope is missing. Editing the title to `fix(api): 入力を検証` passes both.
+
+### Roll out to existing repositories
+
+1. Hold back the managed workflow sync. Normal Driftline sync skips template
+   files in existing repositories.
+2. While the old workflow is active, merge a separate configuration PR into
+   every target base branch in every receiving repository. Verify that each
+   base commit contains valid JSON at `.github/pr-title.json`, even for `{}`.
+   A missing, unreadable or invalid configuration fails the check.
+3. Once all target branches are ready, sync the managed workflow in a new PR.
+   Verify `semantic-pr` against the rules on each base. Keep future rule changes
+   in the repository's JSON file.
+
 ## PR diff statistics
 
 The `PR diff statistics` workflow groups the files changed by a pull request
