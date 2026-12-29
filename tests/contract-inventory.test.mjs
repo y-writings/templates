@@ -42,3 +42,15 @@ test("every workflow file is registered in the driftline contract", async () => 
 		assert.equal(registered.has(path), false, `${path} must stay repo-local`);
 	}
 });
+
+test("PR title rules start with defaults and stay repository-owned", async () => {
+	assert.match(
+		contract,
+		/^pr-title = \{ path = "\.github\/pr-title\.json", mode = "template" \}$/m,
+	);
+	const config = await readFile(
+		new URL("../.github/pr-title.json", import.meta.url),
+		"utf8",
+	);
+	assert.deepEqual(JSON.parse(config), {});
+});
