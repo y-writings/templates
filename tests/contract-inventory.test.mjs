@@ -21,6 +21,7 @@ test("every driftline contract path exists in the source repository", () => {
 });
 
 test("every workflow file is registered in the driftline contract", async () => {
+	const localWorkflows = new Set([".github/workflows/verify.yaml"]);
 	const registered = new Set(
 		contractPaths(contract).filter((path) =>
 			path.startsWith(".github/workflows/"),
@@ -29,6 +30,15 @@ test("every workflow file is registered in the driftline contract", async () => 
 	const actual = (await readdir(workflowDir))
 		.filter((name) => /\.ya?ml$/.test(name))
 		.map((name) => `.github/workflows/${name}`)
+		.filter((path) => !localWorkflows.has(path))
 		.sort();
 	assert.deepEqual(actual, [...registered].sort());
+	for (const path of localWorkflows) {
+		assert.equal(
+			existsSync(new URL(`../${path}`, import.meta.url)),
+			true,
+			`${path} is missing`,
+		);
+		assert.equal(registered.has(path), false, `${path} must stay repo-local`);
+	}
 });
