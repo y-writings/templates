@@ -16,11 +16,7 @@ GH_CONFIG_DIR = "{{config_root}}/.gh"
 
 [tasks."00:setup"]
 description = "Reset generated Git hooks and reinstall managed hooks"
-run = [
-  { task = "00:hooks:reset" },
-  "lefthook install",
-  "entire enable --agent opencode"
-]
+run = [{ task = "00:hooks:reset" }, "lefthook install"]
 
 [tasks."00:pin"]
 description = "Run repository pinning maintenance tasks"

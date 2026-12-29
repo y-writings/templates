@@ -1,26 +1,15 @@
 version = 2
 
 [gitignore]
-entries = [
-  ".gh",
-  ".opencode/plugins/entire.ts",
-]
+entries = [".gh"]
 
 [files.github]
 comment-approve = { path = ".github/workflows/00-comment-approve.yaml", mode = "managed" }
-entire-checkpoint-collection = {
-  path = ".github/workflows/00-entire-checkpoint-collection.yaml",
-  mode = "managed"
-}
 pr-diff-groups = { path = ".github/pr-diff-groups.json", mode = "template" }
 pr-diff-statistics = { path = ".github/workflows/pr-diff-statistics.yml", mode = "managed" }
 request-codex-review = { path = ".github/workflows/request-codex-review.yml", mode = "managed" }
 security-scan = { path = ".github/workflows/00-security-scan.yaml", mode = "managed" }
 semantic-pr-check = { path = ".github/workflows/00-semantic-pr-check.yaml", mode = "managed" }
-weekly-merged-prs-report = {
-  path = ".github/workflows/00-weekly-merged-prs-report.yaml",
-  mode = "managed"
-}
 pull-request-template = { path = ".github/pull_request_template.md", mode = "managed" }
 
 [files.mise]
@@ -32,15 +21,9 @@ project-config = { path = ".mise/config.toml", mode = "template" }
 lefthook = { path = "lefthook.yaml", mode = "managed" }
 pinact = { path = ".pinact.yaml", mode = "managed" }
 tombi = { path = "tombi.toml", mode = "managed" }
-cliff = { path = "cliff.toml", mode = "template" }
 
 [files.LICENSE]
 license = { path = "LICENSE", mode = "managed" }
 
 [files.CONTRIBUTING]
 contributing = { path = "CONTRIBUTING.md", mode = "managed" }
-
-[files.entire]
-gitignore = { path = ".entire/.gitignore", mode = "managed" }
-settings = { path = ".entire/settings.json", mode = "managed" }
-opencode-plugin = { path = ".opencode/plugins/entire.ts", mode = "managed" }
