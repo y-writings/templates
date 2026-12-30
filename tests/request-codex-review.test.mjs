@@ -19,19 +19,34 @@ test("only new comments on open PRs can reach the relay", () => {
 		workflow,
 		/on:\n {2}issue_comment:\n {4}types: \[created\]\npermissions: \{\}/,
 	);
-	assert.match(
-		workflow,
-		/github\.event\.issue\.pull_request &&\s+github\.event\.issue\.state == 'open' &&/,
+	const gate = workflow
+		.match(/if: \|-\n([\s\S]*?)runs-on:/)[1]
+		.replace(/\s+/g, " ")
+		.trim();
+	assert.equal(
+		gate,
+		"github.event.issue.pull_request && github.event.issue.state == 'open' && " +
+			"github.event.comment.body == '/codex-review' && ( " +
+			"(github.event.comment.user.type == 'Bot' && github.event.comment.user.login == 'cursor[bot]') || " +
+			"(github.event.comment.user.type == 'User' && github.event.repository.owner.id == 96107941 && " +
+			"github.event.comment.user.id == github.event.repository.owner.id) )",
 	);
 	assert.match(workflow, /if: steps\.check\.outputs\.matched == 'true'/);
 	assert.doesNotMatch(workflow, /actions\/checkout/);
 });
 
-test("requires the exact Cursor bot identity and command", (t) => {
+test("accepts only Cursor or the pinned owner on an open PR", (t) => {
 	const dir = mkdtempSync(join(tmpdir(), "review-relay-"));
 	t.after(() => rmSync(dir, { recursive: true }));
 	const output = join(dir, "output");
-	function match(body, login = "cursor[bot]", type = "Bot") {
+	const cursor = { login: "cursor[bot]", type: "Bot" };
+	const owner = { login: "y-writings", type: "User", id: 96107941 };
+	const issue = {
+		state: "open",
+		pull_request: { url: "https://api.github.com/repos/owner/repo/pulls/42" },
+	};
+	const command = "/codex-review";
+	function match(user, body = command, overrides = {}) {
 		writeFileSync(output, "");
 		const result = spawnSync("bash", ["-ec", check], {
 			env: {
@@ -39,23 +54,51 @@ test("requires the exact Cursor bot identity and command", (t) => {
 				GITHUB_EVENT_PATH: "-",
 				GITHUB_OUTPUT: output,
 			},
-			input: JSON.stringify({ comment: { body, user: { login, type } } }),
+			input: JSON.stringify({
+				action: "created",
+				issue,
+				repository: { owner },
+				comment: { body, user },
+				...overrides,
+			}),
 			encoding: "utf8",
 		});
 		assert.equal(result.status, 0, result.stderr);
 		return readFileSync(output, "utf8");
 	}
-	assert.equal(match("/codex-review"), "matched=true\n");
-	assert.equal(match("/codex-review", "another[bot]"), "");
-	assert.equal(match("/codex-review", "cursor[bot]", "User"), "");
-	for (const body of [
-		"/CODEX-REVIEW",
-		" /codex-review",
-		"/codex-review\n",
-		"/codex-review please",
-		"@codex review",
+	assert.equal(match(cursor), "matched=true\n");
+	assert.equal(match(owner), "matched=true\n");
+	assert.equal(match({ ...owner, login: "renamed" }), "matched=true\n");
+	for (const user of [
+		{ ...cursor, login: "another[bot]" },
+		{ ...cursor, login: "Cursor[bot]" },
+		{ ...cursor, type: "User" },
+		{ ...owner, type: "Bot" },
+		{ ...owner, id: 123 },
+		{ ...owner, id: "96107941" },
+		{ type: "User" },
 	]) {
-		assert.equal(match(body), "");
+		assert.equal(match(user), "");
+	}
+	const other = { ...owner, id: 123 };
+	assert.equal(match(other, command, { repository: { owner: other } }), "");
+	assert.equal(match(owner, command, { repository: { owner: other } }), "");
+	for (const user of [owner, cursor]) {
+		assert.equal(match(user, command, { action: "edited" }), "");
+		assert.equal(match(user, command, { issue: { state: "open" } }), "");
+		assert.equal(
+			match(user, command, { issue: { ...issue, state: "closed" } }),
+			"",
+		);
+		for (const body of [
+			"/CODEX-REVIEW",
+			" /codex-review",
+			"/codex-review\n",
+			"/codex-review please",
+			"@codex review",
+		]) {
+			assert.equal(match(user, body), "");
+		}
 	}
 });
 
