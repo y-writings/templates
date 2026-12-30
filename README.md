@@ -108,13 +108,16 @@ To change who may invoke the command, update the login check in
 `.github/workflows/00-comment-approve.yaml`. Keep the full-body equality check for
 `approve` so that prose containing the word does not trigger an approval.
 
-## Requesting a Codex review from Cursor
+## Requesting a Codex review
 
 The [review relay](.github/workflows/request-codex-review.yml) posts
-`@codex review` as the token owner when `cursor[bot]` posts exactly
-`/codex-review` in an open pull request's **Conversation**. A push or a
-comment edit does not request a review. Replies from the token owner and
-Codex cannot trigger another request.
+`@codex review` as the token owner for a new comment containing exactly
+`/codex-review` in an open pull request's **Conversation**. It accepts
+`cursor[bot]` (Bot) or the personal account `y-writings` (User), including
+comments posted by Codex Cloud as that account. The personal account must
+own the repository. Both IDs must match GitHub user ID `96107941`, so a
+rename preserves access and a transfer does not authorize a new owner.
+Pushes, edits and the relayed `@codex review` comment do not trigger a request.
 
 ### Repository setup
 
