@@ -1,4 +1,4 @@
-name: Request Codex review from Cursor
+name: Request Codex review
 on:
   issue_comment:
     types: [created]
@@ -8,9 +8,12 @@ jobs:
     if: |-
       github.event.issue.pull_request &&
       github.event.issue.state == 'open' &&
-      github.event.comment.user.login == 'cursor[bot]' &&
-      github.event.comment.user.type == 'Bot' &&
-      github.event.comment.body == '/codex-review'
+      github.event.comment.body == '/codex-review' &&
+      (
+        (github.event.comment.user.type == 'Bot' && github.event.comment.user.login == 'cursor[bot]') ||
+        (github.event.comment.user.type == 'User' && github.event.repository.owner.id == 96107941 &&
+         github.event.comment.user.id == github.event.repository.owner.id)
+      )
     runs-on: ubuntu-latest
     steps:
       # Actions string comparisons ignore case. Check the original event before using the PAT.
@@ -18,9 +21,13 @@ jobs:
         id: check
         run: |
           jq -r '
-            select(.comment.user.login == "cursor[bot]" and
-                   .comment.user.type == "Bot" and
-                   .comment.body == "/codex-review")
+            select(.action == "created" and
+                   (.issue.pull_request | type) == "object" and
+                   .issue.state == "open" and
+                   .comment.body == "/codex-review" and
+                   ((.comment.user.type == "Bot" and .comment.user.login == "cursor[bot]") or
+                    (.comment.user.type == "User" and .repository.owner.id == 96107941 and
+                     .comment.user.id == .repository.owner.id)))
             | "matched=true"
           ' "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
       - name: Post review request
