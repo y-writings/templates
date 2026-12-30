@@ -8,6 +8,7 @@ run = '''
 set -euo pipefail
 
 node --test tests/*.test.mjs
+python3 -I -B scripts/test_sync_pilot.py
 actionlint .github/workflows/*
 tombi format --check .
 tombi lint --offline .
