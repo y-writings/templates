@@ -20,7 +20,7 @@
 ## 初回の停止理由と解除手順
 
 照合時の [templates main](https://github.com/y-writings/templates/tree/8a9a7454f5764703a1efd6485ac84ed32bfc5647)
-と [配布先 main](https://github.com/y-writings/pr-title-action/tree/ea3a97e7bf2f1c005bc9a20565326c4ebd0e377e)
+と [配布先 main](https://github.com/y-writings/pr-title-action/tree/fe1313132b162d60a94eeec8d7f409b999b570c0)
 を調査の参照点とする。いずれも前回適用版の証拠にはならない。
 
 1. 中央の許可リストは所有者・リポジトリの数値 ID と完全名、base `main`、
@@ -28,17 +28,26 @@
    承認済みキーと配置先を保持する。配布先 base の `.driftline/sync.toml` を
    前回の Contract と照合し、新旧 Contract 間の変更も別途審査する。
    未登録、移管、欠落、不一致なら停止し、自動で init しない。
-2. VIS-577 の初回基準 SHA は未確定。削除候補 53 件と差分 7 件は要確認で、
+2. VIS-577 の初回基準 SHA は未確定。14 件全体の削除候補 53 件と、
+   実証先の Managed 差分 7 件は別に扱い、
    一括削除や上書きを許可しない。最新 base で再集計し、ローカル編集・欠落、
    Contract 離脱、想定外の配置を分ける。独自維持は管理範囲の見直しまで保留。
-   `.github/pr-diff-groups.json` は存在し、`.github/pr-title.json` は未導入。
-   タイトル設定は別 PR 作業。両設定を実際の base で各 action の仕様に照らし、
+   `.github/pr-diff-groups.json` は存在し、タイトル設定も
+   [先行 PR #7](https://github.com/y-writings/pr-title-action/pull/7) で
+   `.github/pr-title.json` が `{}` として main に入った（既定ルール）。
+   両設定を実際の base で各 action の仕様に照らし、
    有効になるまで semantic-pr を含む同期を止める。template は通常同期で補えない。
 3. 履歴から信頼できる過去の source SHA を特定し、隔離コピーでその版に対して
    固定 plan と update を行う。Managed 全件、既定パス、所有関係、生成された
    gitignore 区画が完全一致し、初回差分が `.driftline/applied.json` だけなら
-   別途人が確認して基準を記録する。一致しなければ先に個別 PR で解消し再調査する。
+   別途人が確認して基準を記録する。一致しなければ個別に解消し再調査する。
    現状からのハッシュ捏造や最新 SHA の代入は禁止。
+
+VIS-577 の隔離 plan では、初回導入時の配布先と一致した候補 `6a0329a` も、
+現 base ではレビュー中継が異なり held。現 templates も 7 件不一致で held。
+過去版を確定できない場合は、別途承認を得て候補に現行の中継を合わせた
+参照用 source commit を作り、内容をレビューして完全一致を検証する案がある。
+新しい基準として明記し、履歴上の適用版とは区別して取得可能な参照を保持する。
 
 ## 専用 App と信頼境界
 
@@ -55,7 +64,7 @@
 | Contents | read で照合、write で固定ブランチ更新。将来のマージにも write が必要 |
 | Workflows | write は許可済みの workflow ファイル変更時のみ要求 |
 | Pull requests | read で照合、write で PR 作成・更新と依頼コメント |
-| Checks / Commit statuses | 初期は付与しない。将来の中央判定で各 API を読む際に別途 read を承認。読めなければマージ停止 |
+| Checks / Commit statuses | 初期は不要。中央判定には別途 read を承認。読めなければ停止 |
 
 権限はパスやブランチを限定しない。鍵を扱えるのは templates の保護された
 既定ブランチ上の審査済み workflow だけとする。初回は手動、実行 ref と
@@ -142,8 +151,8 @@ push 後も実 head と PR を再取得する。この段階ではマージし�
   最新 base を取り込み済みで競合なし。差分の省略や不明状態は保留。
 
 別途マージ承認後のみ、最新 base への追随と必須チェック・承認をサーバー側でも
-強制し、[squash merge API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request) に
-`sha=H` を渡す。これは base を固定しないため、競合する更新を保護規則で
+強制し、[squash merge API](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request)
+に `sha=H` を渡す。これは base を固定しないため、競合する更新を保護規則で
 防げない場合は自動化しない。拒否や不一致時は再判定し、結果不明なら PR の
 マージ状態と反映先 commit を確認するまで再送しない。
 
