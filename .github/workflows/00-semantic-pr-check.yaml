@@ -50,13 +50,17 @@ jobs:
                       size = len(run[0])
                       if size in last:
                           following[row, run.start()] = last[size]
+                      # Escaping the first backtick can leave a shorter opener.
+                      # Inside code spans, closing runs always count in full.
+                      if size - 1 in last:
+                          following[row, run.start() + 1] = last[size - 1]
                       last[size] = (row, run.end())
               return following
 
 
           def visible(lines, field):
               following = span_ends(lines)
-              tokens = re.compile(r"`+|<!--|<(pre|code|script|style|textarea)\b", re.I)
+              tokens = re.compile(r"\\[\\<`]|`+|<!--|<(pre|code|script|style|textarea)\b", re.I)
               fence = hidden = None
               until, column = -1, 0
               for row, line in enumerate(lines):
@@ -83,6 +87,8 @@ jobs:
                       if not token:
                           break
                       pos = token.end()
+                      if token[0].startswith("\\"):
+                          continue
                       if token[0].startswith("`"):
                           closing = following.get((row, token.start()))
                           if closing:
@@ -97,7 +103,7 @@ jobs:
 
           def valid(body):
               # Keep the field unambiguous even if another copy is commented out.
-              lines = body.replace("\r\n", "\n").split("\n")
+              lines = re.split(r"\r\n?|\n", body)
               fields = [line for line in lines if re.match(r"\s*skill revision:", line, re.I)]
               if len(fields) != 1:
                   return False
