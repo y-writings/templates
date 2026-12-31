@@ -85,6 +85,35 @@ jobs:
               return re.compile(r"^ {0,3}" + fence[0] + "{%d,}[ \t]*$" % len(fence))
 
 
+          # Only complete open tags can hide text. In particular, a comparison
+          # such as a<b must not start an unterminated attribute or raw element.
+          open_tag = re.compile(
+              r"<([a-z][a-z0-9-]*)"
+              r"(?:[ \t\n\f\r]+[a-z_:][a-z0-9_.:-]*"
+              r"""(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*"""
+              r"[ \t\n\f\r]*/?>", re.I | re.ASCII,
+          )
+
+
+          def quoted_html_end(content, new_block):
+              # CommonMark HTML block types 1-6 can interrupt a paragraph.
+              if raw_block.match(content):
+                  return re.compile(r"</(?:pre|script|style|textarea)>", re.I)
+              for start, stop in (
+                  (r"<!--", "-->"), (r"<\?", r"\?>"),
+                  (r"<![a-zA-Z]", ">"), (r"<!\[CDATA\[", r"\]\]>"),
+              ):
+                  if re.match(r" {0,3}" + start, content):
+                      return re.compile(stop)
+              if block_tag.match(content):
+                  return re.compile(r"^[ \t]*$")
+              # Type 7 requires a complete tag on its own at a block boundary.
+              if new_block and not content.startswith("    "):
+                  tag = content.strip(" ")
+                  if open_tag.fullmatch(tag) or re.fullmatch(r"</[a-zA-Z][a-zA-Z0-9-]* *>", tag):
+                      return re.compile(r"^[ \t]*$")
+
+
           def quote_content(lines):
               # Only paragraphs allow lazy continuations. Hide quoted block
               # contents from the inline span index, retaining source columns.
@@ -106,13 +135,8 @@ jobs:
                           end = fence_end(fence)
                           yield depth, ""
                           continue
-                      if re.match(r" {0,3}<!--", content):
-                          end = re.compile("-->")
-                      elif raw_block.match(content):
-                          end = re.compile(r"</(?:pre|script|style|textarea)>", re.I)
-                      elif block_tag.match(content):
-                          end = re.compile(r"^[ \t]*$")
-                      elif new_block and content.startswith("    "):
+                      end = quoted_html_end(content, new_block)
+                      if new_block and content.startswith("    "):
                           yield 0, ""
                           depth = 0
                           continue
@@ -127,10 +151,9 @@ jobs:
                   yield depth, content
 
 
-          def span_ends(lines, indented):
+          def span_ends(lines, indented, quotes):
               # Within a paragraph, pair each backtick run with the next run
               # of equal length. Unmatched delimiters remain literal.
-              quotes = list(quote_content(lines))
               following = {}
               last = {}
               for row in reversed(range(len(lines))):
@@ -160,12 +183,14 @@ jobs:
               return following
 
 
-          def possible_metadata(lines, row):
+          def possible_metadata(lines, row, quotes):
               # Link titles and image descriptions can absorb plain-looking
               # lines within the same paragraph. For ambiguous markup require
               # a blank line before the revision, as in the template.
               start = row
-              while start and lines[start - 1].strip(" \t"):
+              # A quoted block (including its CDATA opener) cannot supply
+              # an image description or link title for a later paragraph.
+              while start and quotes[start - 1][1].strip(" \t"):
                   start -= 1
               before = "\n".join(lines[start:row])
               # Inline and reference links, including a title on the next line.
@@ -177,16 +202,6 @@ jobs:
                   if not re.search(r"(?<!\\)" + re.escape(close), before[match.end():]):
                       return True
               return before.rfind("![") > before.rfind("]")
-
-
-          # Only complete open tags can hide text. In particular, a comparison
-          # such as a<b must not start an unterminated attribute or raw element.
-          open_tag = re.compile(
-              r"<([a-z][a-z0-9-]*)"
-              r"(?:[ \t\n\f\r]+[a-z_:][a-z0-9_.:-]*"
-              r"""(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*"""
-              r"[ \t\n\f\r]*/?>", re.I | re.ASCII,
-          )
 
 
           def incomplete_block_end(body, pos):
@@ -204,7 +219,8 @@ jobs:
 
           def visible(lines, field):
               indented = indented_rows(lines)
-              following = span_ends(lines, indented)
+              quotes = list(quote_content(lines))
+              following = span_ends(lines, indented, quotes)
               tokens = re.compile(r"\\[\\<`]|`+|<!--|<")
               raw_tags = {"pre", "code", "script", "style", "textarea"}
               body = "\n".join(lines)
@@ -217,7 +233,7 @@ jobs:
                   offset += len(line) + 1
                   if line == field:
                       return (row > until and not fence and not hidden
-                              and start >= tag_end and not possible_metadata(lines, row))
+                              and start >= tag_end and not possible_metadata(lines, row, quotes))
                   if row < until:
                       continue
                   if fence:
