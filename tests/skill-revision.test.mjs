@@ -36,6 +36,10 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`> - > ~~~\n>   > \`\n${line}\n> > \``,
+		`> - > 1. > ~~~\n>   >    > \`\n${line}\n> > > \``,
+		`> - > # Heading \`\n${line}\n>   > \``,
+		`> - > <pre>\n>   > \`\n${line}\n>   > \``,
 		`> - # Heading \`\n${line}\n> \``,
 		`> 1. - ### Heading \`\n${line}\n> \``,
 		`> - intro\n>     # Heading \`\n${line}\n> \``,
@@ -129,6 +133,8 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`> - > text \`\n${line}\n>   > \``,
+		`> - > ~~~\n>   > ~~~\n>   > \`\n${line}\n>   > \``,
 		`> - #Literal \`\n${line}\n>   \``,
 		`> text <span\n> title="\`"> \`\n${line}\n> \``,
 		`> text <?pi \` ?> \`\n${line}\n> \``,

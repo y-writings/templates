@@ -123,74 +123,73 @@ jobs:
                       return re.compile(r"^[ \t]*$")
 
 
-          def list_indent(content, levels):
-              # Each list marker consumes one to four spaces of padding.
-              # Additional indentation beyond four starts indented code.
-              marker = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) (?: {0,3}(?! ))?")
-              # Keep ancestor list padding through blank lines and dedents.
-              if content.strip(" "):
-                  padding = len(content) - len(content.lstrip(" "))
-                  while levels and levels[-1] > padding:
-                      levels.pop()
-              pos = levels[-1] if levels else 0
-              new_item = False
-              while item := marker.match(content, pos):
-                  pos = item.end()
-                  levels.append(pos)
-                  new_item = True
-              return pos, new_item
-
-
           def quote_content(lines):
-              # Only paragraphs allow lazy continuations. Hide quoted block
-              # contents from the inline span index, retaining source columns.
-              depth = indent = list_depth = 0
-              levels = []
+              # Track quote markers and list padding in nesting order. Match
+              # existing containers first so code cannot open new containers.
+              quote = re.compile(r" {0,3}> ?")
+              item = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) (?: {0,3}(?! ))?")
+              containers = []
+              depth = 0
               end = None
               for line in lines:
-                  # Consume just one column after each marker, even inside a tab.
+                  # Consume just one column after a marker, even inside a tab.
                   expanded = line.expandtabs(4)
-                  prefix = re.match(r"(?: {0,3}> ?)*", expanded)
-                  explicit = prefix[0].count(">")
-                  content = expanded[prefix.end():]
-                  new_item = False
-                  if end and (explicit < depth or (explicit == depth and content.strip()
-                                                  and not content.startswith(" " * indent))):
-                      end = None
-                      depth = 0
-                  if not end and explicit:
-                      if explicit != list_depth:
-                          levels.clear()
-                          list_depth = explicit
-                      indent, new_item = list_indent(content, levels)
-                      block = content[indent:]
-                      new_block = explicit != depth or new_item
-                      depth = explicit
-                      if fence := opening_fence(block):
-                          end = fence_end(fence)
-                          yield depth, "", False
-                          continue
-                      end = html_block_end(block, new_block)
-                      if new_block and block.startswith("    "):
-                          yield 0, "", False
+                  if not quote.match(expanded):
+                      # Only paragraph text allows lazy continuation.
+                      if (end or not expanded.strip(" ") or standalone(expanded)
+                              or opening_fence(expanded) or html_block_end(expanded, False)
+                              or re.match(r" {0,3}(?:[-+*]|1[.)]) ", expanded)):
+                          containers.clear()
                           depth = 0
-                          continue
-                  if end:
-                      if explicit == depth and end.search(content[indent:]):
                           end = None
-                          depth = 0
-                      yield depth, "", False
+                      yield depth, expanded, False
                       continue
-                  if explicit:
-                      # Classify the block inside the list, but remember the
-                      # marker so adjacent items cannot share an inline span.
-                      content = block
-                  if (not content.strip(" \t") or standalone(content) or opening_fence(content)
-                          or (not explicit and html_block_end(content, False))):
-                      depth = 0
-                  if not explicit and not depth:
-                      levels.clear()
-                  yield depth, content, new_item
+
+                  pos = 0
+                  for level, marker in enumerate(containers):
+                      match = marker.match(expanded, pos)
+                      if not match:
+                          del containers[level:]
+                          depth = 0
+                          end = None
+                          break
+                      pos = match.end()
+                  if end:
+                      if end.search(expanded[pos:]):
+                          end = None
+                      yield 0, "", False
+                      continue
+
+                  new_item = False
+                  while True:
+                      if match := quote.match(expanded, pos):
+                          containers.append(quote)
+                      elif match := item.match(expanded, pos):
+                          # Blank lines retain list membership without padding.
+                          width = match.end() - pos
+                          containers.append(re.compile(r" {%d}| *(?=$)" % width))
+                          new_item = True
+                      else:
+                          break
+                      pos = match.end()
+
+                  block = expanded[pos:]
+                  explicit = containers.count(quote)
+                  new_block = explicit != depth or new_item
+                  depth = explicit
+                  if fence := opening_fence(block):
+                      end = fence_end(fence)
+                  elif stop := html_block_end(block, new_block):
+                      end = None if stop.search(block) else stop
+                  elif not block.strip(" ") or (new_block and block.startswith("    ")):
+                      pass
+                  else:
+                      if standalone(block):
+                          depth = 0
+                      yield depth, block, new_item
+                      continue
+                  depth = 0
+                  yield depth, "", False
 
 
           def inline_index(lines, indented, quotes, body):
