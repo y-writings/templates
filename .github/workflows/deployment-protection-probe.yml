@@ -6,7 +6,6 @@ jobs:
   preflight:
     name: preflight
     if: |-
-      github.repository == 'y-writings/templates' &&
       github.repository_id == '1201016915' &&
       github.repository_owner_id == '96107941' &&
       github.event_name == 'workflow_dispatch' &&
