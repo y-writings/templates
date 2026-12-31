@@ -114,10 +114,20 @@ jobs:
                       return re.compile(r"^[ \t]*$")
 
 
+          def list_indent(content):
+              # Each list marker consumes one to four spaces of padding.
+              # Additional indentation beyond four starts indented code.
+              marker = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) (?: {0,3}(?! ))?")
+              pos = 0
+              while item := marker.match(content, pos):
+                  pos = item.end()
+              return pos
+
+
           def quote_content(lines):
               # Only paragraphs allow lazy continuations. Hide quoted block
               # contents from the inline span index, retaining source columns.
-              depth = 0
+              depth = indent = 0
               end = None
               for line in lines:
                   # Consume just one column after each marker, even inside a tab.
@@ -125,23 +135,26 @@ jobs:
                   prefix = re.match(r"(?: {0,3}> ?)*", expanded)
                   explicit = prefix[0].count(">")
                   content = expanded[prefix.end():]
-                  if end and explicit < depth:
+                  if end and (explicit < depth or (explicit == depth and content.strip()
+                                                  and not content.startswith(" " * indent))):
                       end = None
                       depth = 0
                   if not end and explicit:
-                      new_block = explicit != depth
+                      indent = list_indent(content)
+                      block = content[indent:]
+                      new_block = explicit != depth or indent > 0
                       depth = explicit
-                      if fence := opening_fence(content):
+                      if fence := opening_fence(block):
                           end = fence_end(fence)
                           yield depth, ""
                           continue
-                      end = quoted_html_end(content, new_block)
-                      if new_block and content.startswith("    "):
+                      end = quoted_html_end(block, new_block)
+                      if new_block and block.startswith("    "):
                           yield 0, ""
                           depth = 0
                           continue
                   if end:
-                      if explicit == depth and end.search(content):
+                      if explicit == depth and end.search(content[indent:]):
                           end = None
                           depth = 0
                       yield depth, ""

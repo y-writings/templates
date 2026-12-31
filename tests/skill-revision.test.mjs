@@ -36,6 +36,10 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`> - ~~~\n>   \`\n${line}\n> \``,
+		`> 12. ${fence}\n>     \`\n${line}\n> \``,
+		`> - + ~~~\n>     \`\n${line}\n> \``,
+		`> - <span>\n>   \`\n${line}\n> \``,
 		...["<span>", "</span>", "<?xml", "<!DOCTYPE html", "<![CDATA["].map(
 			(tag) => `> ${tag}\n> \`\n${line}\n> \``,
 		),
@@ -92,6 +96,9 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`> - ~~~\n> \`\n${line}\n> \``,
+		`> - ~~~\n>   ~~~\n>   \`\n${line}\n> \``,
+		`> - text \`\n${line}\n>   \``,
 		`> paragraph\n> <span>\n> \`\n${line}\n> \``,
 		`> <span>inline \`\n${line}\n> \``,
 		`> <?xml ?>\n> \`\n${line}\n> \``,
