@@ -1,15 +1,15 @@
 # Templates
 
-This repository manages baseline configuration for repositories maintained by [y-writings](https://github.com/y-writings).
+This repository manages baseline configuration for repositories maintained by [yororaji](https://github.com/yororaji).
 
 It is designed to be used with
-[driftline](https://github.com/y-writings/driftline) to apply these baseline
+[driftline](https://github.com/yororaji/driftline) to apply these baseline
 settings across those repositories.
 
 ## PR title checks
 
 The managed `.github/workflows/00-semantic-pr-check.yaml` runs
-[`pr-title-action`](https://github.com/y-writings/pr-title-action/tree/a0e3ef247cea6dbbeb96b52ced711e5aede9bbfb)
+[`pr-title-action`](https://github.com/yororaji/pr-title-action/tree/a0e3ef247cea6dbbeb96b52ced711e5aede9bbfb)
 as `semantic-pr` when a pull request is opened, reopened, edited or synchronized.
 With `contents: read`, the action fetches `.github/pr-title.json` from the
 base repository at `pull_request.base.sha`. Changes in the pull request itself
@@ -113,7 +113,7 @@ To change who may invoke the command, update both owner ID checks in
 The [review relay](.github/workflows/request-codex-review.yml) posts
 `@codex review` as the token owner for a new comment containing exactly
 `/codex-review` in an open pull request's **Conversation**. It accepts
-`cursor[bot]` (Bot) or the personal account `y-writings` (User), including
+`cursor[bot]` (Bot) or the personal account `yororaji` (User), including
 comments posted by Codex Cloud as that account. The personal account must
 own the repository. Both IDs must match GitHub user ID `96107941`, so a
 rename preserves access and a transfer does not authorize a new owner.
