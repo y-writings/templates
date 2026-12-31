@@ -36,6 +36,10 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`<div\n\n${line}`,
+		`<table>\n${line}\n</table>`,
+		`Compare a<div and b<c.\n${line}`,
+		`<div-example\n${line}`,
 		`Compare a<pre and b<c.\n\n${line}`,
 		`<pre\n</pre>\n\n${line}`,
 		`Handle a<b and b<c.\n\n${line}`,
@@ -77,6 +81,10 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`<div title=">\n${line}\n</div>`,
+		`<div\n${line}\n</div>`,
+		`  <TABLE class="wide"\n${line}\n</TABLE>`,
+		`</section\n${line}\n>`,
 		...["pre", "script", "STYLE", "textarea"].map(
 			(tag) => `<${tag}\n\n${line}\n</${tag}>`,
 		),

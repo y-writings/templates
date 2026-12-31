@@ -83,6 +83,18 @@ jobs:
           )
 
 
+          # CommonMark type 6 blocks also allow incomplete opening or closing
+          # tags. Their block context ends at a blank line, unlike raw blocks.
+          block_tag = re.compile(
+              r" {0,3}</?(?:address|article|aside|base|basefont|blockquote|body|caption|"
+              r"center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|"
+              r"figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|"
+              r"legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|"
+              r"param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|"
+              r"track|ul)(?=[ \t>]|/>|$)", re.I | re.ASCII,
+          )
+
+
           def span_ends(lines, indented):
               # Within a paragraph, pair each backtick run with the next run
               # of equal length. Unmatched delimiters remain literal.
@@ -110,7 +122,7 @@ jobs:
                   # Keep same-line spans in headings. A new list item, quote
                   # or HTML block also interrupts the preceding paragraph.
                   if (isolated or (row and depth != quotes[row - 1][0])
-                          or raw_block.match(content)
+                          or raw_block.match(content) or block_tag.match(content)
                           or re.match(r" {0,3}(?:(?:[-+*]|1[.)])[ \t]|<!--)", content)):
                       last.clear()
               return following
@@ -143,6 +155,19 @@ jobs:
               r"""(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*"""
               r"[ \t\n\f\r]*/?>", re.I | re.ASCII,
           )
+
+
+          def incomplete_block_end(body, pos):
+              # A ">" inside a quoted value cannot terminate the tag.
+              quote = None
+              for mark in re.compile(r"""["'>]|\n[ \t]*\n""").finditer(body, pos):
+                  if mark[0].startswith("\n") or (not quote and mark[0] == ">"):
+                      return mark.end()
+                  if not quote:
+                      quote = mark[0]
+                  elif quote == mark[0]:
+                      quote = None
+              return len(body)
 
 
           def visible(lines, field):
@@ -204,9 +229,13 @@ jobs:
                       else:
                           tag = open_tag.match(body, start + token.start())
                           if not tag:
-                              block = raw_block.match(line)
-                              if block and token.start() == block.start(1) - 1:
+                              if token.start() > 3 or line[:token.start()].strip(" "):
+                                  continue
+                              if block := raw_block.match(line):
                                   hidden = r"</" + block[1].lower() + r"\s*>"
+                              elif block_tag.match(line):
+                                  tag_end = incomplete_block_end(body, start + pos)
+                                  pos = tag_end - start
                               continue
                           tag_end = tag.end()
                           pos = tag_end - start
