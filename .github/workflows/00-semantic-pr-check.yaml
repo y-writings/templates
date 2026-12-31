@@ -95,6 +95,15 @@ jobs:
           )
 
 
+          # Complete inline HTML and autolinks consume literal backticks.
+          inline_markup = re.compile(
+              r"<!--(?:-?>|.*?-->)|<\?.*?\?>|<!\[CDATA\[.*?\]\]>|<![a-zA-Z][^>]*>"
+              r"|</[a-zA-Z][a-zA-Z0-9-]*[ \t\n\f\r]*>"
+              r"|<[a-zA-Z][a-zA-Z0-9+.\-]{1,31}:[^\x00-\x20<>]*>"
+              r"|<[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9.-]+>", re.S,
+          )
+
+
           def quoted_html_end(content, new_block):
               # CommonMark HTML block types 1-6 can interrupt a paragraph.
               if raw_block.match(content):
@@ -258,6 +267,10 @@ jobs:
               indented = indented_rows(lines)
               quotes = list(quote_content(lines))
               body = "\n".join(lines)
+              # Blank the quote markers without moving any source offsets.
+              quoted_body = re.sub(
+                  r"^(?: {0,3}>[ \t]?)+", lambda m: " " * len(m[0]), body, flags=re.M,
+              )
               following, limits = inline_index(lines, indented, quotes, body)
               tokens = re.compile(r"\\[\\<`]|`+|<!--|<")
               raw_tags = {"pre", "code", "script", "style", "textarea"}
@@ -313,17 +326,11 @@ jobs:
                           # Skip complete inline HTML before looking for an
                           # opener. Never carry a quoted raw element outside.
                           absolute = start + token.start()
-                          if token[0] == "<!--":
-                              close = body.find("-->", start + pos, limits[row])
-                              if close < 0:
-                                  continue
-                              stop = close + 3
-                          elif tag := open_tag.match(body, absolute, limits[row]):
-                              stop = tag.end()
-                          else:
-                              continue
-                          tag_end = stop
-                          pos = stop - start
+                          markup = (open_tag.match(quoted_body, absolute, limits[row])
+                                    or inline_markup.match(quoted_body, absolute, limits[row]))
+                          if markup:
+                              tag_end = markup.end()
+                              pos = tag_end - start
                       elif token[0] == "<!--":
                           hidden = "-->"
                       else:

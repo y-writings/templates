@@ -36,6 +36,12 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`> text <span\n> title="\`">\n${line}\n> \``,
+		`> > text <span\n> > title="\`">\n${line}\n> > \``,
+		`> text <?pi \` ?>\n${line}\n> \``,
+		`> text <![CDATA[\`]]>\n${line}\n> \``,
+		`> text <!DOCTYPE \`>\n${line}\n> \``,
+		`> text <https://example.com/\`>\n${line}\n> \``,
 		`> - intro\n>     ~~~\n>     \`\n${line}\n> \``,
 		`> - intro\n>\n>     ~~~\n>     \`\n${line}\n> \``,
 		`> 1. intro\n>    - inner\n>      ~~~\n>      \`\n${line}\n> \``,
@@ -115,6 +121,9 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`> text <span\n> title="\`"> \`\n${line}\n> \``,
+		`> text <?pi \` ?> \`\n${line}\n> \``,
+		`> text <![CDATA[\`]]> \`\n${line}\n> \``,
 		`> - intro\n>     ~~~\n>     ~~~\n>   \`\n${line}\n> \``,
 		`> - intro\n>     ~~~\n> \`\n${line}\n> \``,
 		`> text <!--\ncontinued\n${line}\n> -->`,
