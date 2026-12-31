@@ -23,6 +23,6 @@ test("semantic-pr uses only the pinned action and repository configuration", () 
 	);
 	assert.match(
 		workflow,
-		/ {4}steps:\n {6}- uses: y-writings\/pr-title-action@[0-9a-f]{40}\n {8}with:\n {10}config-path: \.github\/pr-title\.json\n$/,
+		/ {4}steps:\n {6}- uses: y-writings\/pr-title-action@[0-9a-f]{40}\n {8}with:\n {10}config-path: \.github\/pr-title\.json\n {2}skill-revision:/,
 	);
 });

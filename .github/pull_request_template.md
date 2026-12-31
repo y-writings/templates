@@ -68,6 +68,16 @@ If the change was not verified, provide the reason as a bullet point.
 
 - [確認内容と結果 / Verification step and result]
 
+<!--
+実測した正本の完全 SHA を小文字で記載。複数版は重複を除き「, 」で区切ります。
+未計測なら unavailable とし、理由を別行に記載。非公開情報は含めないでください。
+Use the measured full lowercase SHA. Separate distinct revisions with comma
+and space. If unavailable, write unavailable and explain on another line.
+Omit private details. See CONTRIBUTING.md for the local check.
+-->
+
+SKILL Revision: [完全 SHA / Full SHA]
+
 ## PR diff statistics
 
 <!-- pr-diff-statistics:start -->
