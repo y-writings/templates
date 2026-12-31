@@ -13,7 +13,7 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: y-writings/pr-diff-lens-action@7e6d5d55c1cd5c74d0361cc94c64fbb364c4d025 # weekly-2026.10.05
+      - uses: yororaji/pr-diff-lens-action@7e6d5d55c1cd5c74d0361cc94c64fbb364c4d025 # weekly-2026.10.05
         with:
           github-token: ${{ github.token }}
           config-path: .github/pr-diff-groups.json
