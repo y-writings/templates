@@ -153,6 +153,7 @@ jobs:
                   prefix = re.match(r"(?: {0,3}> ?)*", expanded)
                   explicit = prefix[0].count(">")
                   content = expanded[prefix.end():]
+                  new_item = False
                   if end and (explicit < depth or (explicit == depth and content.strip()
                                                   and not content.startswith(" " * indent))):
                       end = None
@@ -167,25 +168,29 @@ jobs:
                       depth = explicit
                       if fence := opening_fence(block):
                           end = fence_end(fence)
-                          yield depth, ""
+                          yield depth, "", False
                           continue
                       end = html_block_end(block, new_block)
                       if new_block and block.startswith("    "):
-                          yield 0, ""
+                          yield 0, "", False
                           depth = 0
                           continue
                   if end:
                       if explicit == depth and end.search(content[indent:]):
                           end = None
                           depth = 0
-                      yield depth, ""
+                      yield depth, "", False
                       continue
+                  if explicit:
+                      # Classify the block inside the list, but remember the
+                      # marker so adjacent items cannot share an inline span.
+                      content = block
                   if (not content.strip(" \t") or standalone(content) or opening_fence(content)
                           or (not explicit and html_block_end(content, False))):
                       depth = 0
                   if not explicit and not depth:
                       levels.clear()
-                  yield depth, content
+                  yield depth, content, new_item
 
 
           def inline_index(lines, indented, quotes, body):
@@ -200,7 +205,7 @@ jobs:
               for row in reversed(range(len(lines))):
                   line = lines[row]
                   start -= len(line) + 1
-                  depth, content = quotes[row]
+                  depth, content, new_item = quotes[row]
                   if row in indented or not content.strip(" \t") or opening_fence(content):
                       limits[row] = start + len(line)
                       limit = start - 1
@@ -222,7 +227,7 @@ jobs:
                       last[size] = (row, run.end())
                   # Keep same-line spans in headings. A new list item, quote
                   # or HTML block also interrupts the preceding paragraph.
-                  if (isolated or (row and depth != quotes[row - 1][0])
+                  if (isolated or new_item or (row and depth != quotes[row - 1][0])
                           or html_block_end(content, False)
                           or re.match(r" {0,3}(?:[-+*]|1[.)])[ \t]", content)):
                       limit = start - 1

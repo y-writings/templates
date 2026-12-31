@@ -36,6 +36,10 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`> - # Heading \`\n${line}\n> \``,
+		`> 1. - ### Heading \`\n${line}\n> \``,
+		`> - intro\n>     # Heading \`\n${line}\n> \``,
+		`> - example \`\n${line}\n> - new item \``,
 		...["<?pi?>", "<!DOCTYPE html>", "<![CDATA[text]]>"].flatMap((block) => [
 			`> \`\n${block}\n${line}\n> \``,
 			`> text <!--\n${block}\n${line}\n-->`,
@@ -125,6 +129,7 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`> - #Literal \`\n${line}\n>   \``,
 		`> text <span\n> title="\`"> \`\n${line}\n> \``,
 		`> text <?pi \` ?> \`\n${line}\n> \``,
 		`> text <![CDATA[\`]]> \`\n${line}\n> \``,
