@@ -75,6 +75,8 @@ test("accepts only Cursor or the pinned owner on an open PR", (t) => {
 		{ ...cursor, type: "User" },
 		{ ...owner, type: "Bot" },
 		{ ...owner, id: 123 },
+		{ ...owner, id: null },
+		{ ...owner, id: 0 },
 		{ ...owner, id: "96107941" },
 		{ type: "User" },
 	]) {

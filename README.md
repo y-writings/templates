@@ -78,8 +78,8 @@ The `[00] Approve pull request from comment` workflow lets an authorized user as
 the existing approver GitHub App to approve an open pull request. Add a new comment
 whose entire body is exactly `approve` to the pull request conversation. Comments
 on issues, comments on closed or merged pull requests, edited comments, other text,
-and comments from users outside the allowlist are ignored. The initial allowlist
-contains only `y-writings`.
+and comments from other accounts are ignored. The commenter must be a User
+with GitHub ID `96107941` and own the repository. A rename preserves access.
 
 The same workflow also approves an open pull request that changes only
 documentation or non-executable configuration. That job runs on
@@ -104,7 +104,7 @@ Repository administrators must configure the existing approver GitHub App with:
   pull request write. The documentation job also requests contents read so it
   can check git file modes.
 
-To change who may invoke the command, update the login check in
+To change who may invoke the command, update both owner ID checks in
 `.github/workflows/00-comment-approve.yaml`. Keep the full-body equality check for
 `approve` so that prose containing the word does not trigger an approval.
 
