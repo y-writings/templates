@@ -36,6 +36,13 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`# Literal \` token\n${line}\nA later \` token.`,
+		`Earlier \`\n${line}\n### Heading \``,
+		`### Example \`<!--\`\n${line}`,
+		`Earlier \`\n***\n${line}\nLater \``,
+		`Earlier \`\n===\n${line}\nLater \``,
+		`Earlier \`\n${line}\n- item \``,
+		`Earlier \`\n${line}\n> quote \``,
 		`Example:\n\n    <!--\n\n${line}`,
 		`    sample\n    <pre>\n\n\t<!--\n${line}`,
 		`# Example\n   \t<code>\n${line}`,
@@ -54,6 +61,8 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`#Literal \` token\n${line}\nA later \` token.`,
+		`Earlier \`\n<!-- \`\n${line}`,
 		`Paragraph\n    <!--\n${line}`,
 		`Example:\n\n   <!--\n${line}`,
 		`    sample\n<!--\n${line}`,

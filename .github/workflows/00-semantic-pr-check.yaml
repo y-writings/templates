@@ -36,6 +36,18 @@ jobs:
                   return match[1]
 
 
+          def standalone(line):
+              # ATX headings, setext underlines and thematic breaks end a block.
+              if re.match(r" {0,3}#{1,6}(?:[ \t]|$)", line):
+                  return True
+              if line.expandtabs(4).startswith("    "):
+                  return False
+              if re.fullmatch(r" *(?:=+|-+)[ \t]*", line):
+                  return True
+              marks = line.replace(" ", "").replace("\t", "")
+              return len(marks) >= 3 and marks[0] in "*-_" and len(set(marks)) == 1
+
+
           def indented_rows(lines):
               # Indented code cannot interrupt a paragraph. Once started,
               # it continues through blank lines and further indented rows.
@@ -47,7 +59,7 @@ jobs:
                   elif can_start and line.expandtabs(4).startswith("    "):
                       rows.add(row)
                   else:
-                      can_start = bool(re.match(r" {0,3}#{1,6}(?:\s|$)", line))
+                      can_start = standalone(line)
               return rows
 
 
@@ -61,6 +73,9 @@ jobs:
                   if row in indented or not line.strip(" \t") or opening_fence(line):
                       last.clear()
                       continue
+                  isolated = standalone(line)
+                  if isolated:
+                      last.clear()
                   for run in reversed(list(re.finditer(r"`+", line))):
                       size = len(run[0])
                       if size in last:
@@ -70,6 +85,13 @@ jobs:
                       if size - 1 in last:
                           following[row, run.start() + 1] = last[size - 1]
                       last[size] = (row, run.end())
+                  # Keep same-line spans in headings. A new list item, quote
+                  # or HTML block also interrupts the preceding paragraph.
+                  if isolated or re.match(
+                      r" {0,3}(?:>|(?:[-+*]|1[.)])[ \t]|<!--|<(?:pre|script|style|textarea)\b)",
+                      line, re.I,
+                  ):
+                      last.clear()
               return following
 
 
