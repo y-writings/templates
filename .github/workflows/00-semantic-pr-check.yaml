@@ -160,10 +160,18 @@ jobs:
                       yield 0, "", False
                       continue
 
+                  # A thematic break takes precedence over list markers.
+                  # Locate a possible suffix once, even for deeply nested lists.
+                  tail = expanded.rstrip(" ")
+                  rule = len(expanded)
+                  if tail.endswith(("-", "*")):
+                      rule = len(tail.rstrip(tail[-1] + " "))
                   new_item = False
                   while True:
                       if match := quote.match(expanded, pos):
                           containers.append(quote)
+                      elif pos >= rule and standalone(expanded[pos:]):
+                          break
                       elif match := item.match(expanded, pos):
                           # Blank lines retain list membership without padding.
                           width = match.end() - pos
