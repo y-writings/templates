@@ -15,3 +15,69 @@ jobs:
       - uses: y-writings/pr-title-action@a0e3ef247cea6dbbeb96b52ced711e5aede9bbfb
         with:
           config-path: .github/pr-title.json
+  skill-revision:
+    if: github.event.repository.visibility == 'public' && vars.SKILL_REVISION_REQUIRED == 'true'
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check measured revisions
+        shell: python3 -I -B {0} --event
+        run: |
+          # BEGIN skill-revision
+          import json
+          import os
+          import re
+          import sys
+
+
+          def valid(body):
+              # Keep the field unambiguous even if another copy is commented out.
+              lines = body.replace("\r\n", "\n").split("\n")
+              fields = [line for line in lines if re.match(r"\s*skill revision:", line, re.I)]
+              if len(fields) != 1:
+                  return False
+              field = fields[0]
+              if not re.fullmatch(r"SKILL Revision: [0-9a-f]{40}(?:, [0-9a-f]{40})*", field):
+                  return False
+              values = field.removeprefix("SKILL Revision: ").split(", ")
+              if "0" * 40 in values or len(set(values)) != len(values):
+                  return False
+
+              # Track block delimiters in order. A fence in a comment (or the
+              # reverse) must not change the state outside the enclosing block.
+              fence = hidden = None
+              for line in lines:
+                  if line == field:
+                      return not (fence or hidden)
+                  if fence:
+                      if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}[ \t]*" % len(fence), line):
+                          fence = None
+                      continue
+                  if not hidden:
+                      opening = re.match(r" {0,3}(`{3,}|~{3,})", line)
+                      if opening and (opening[1][0] == "~" or "`" not in line[opening.end():]):
+                          fence = opening[1]
+                          continue
+                  rest = line.lower()
+                  while rest:
+                      if hidden:
+                          _, end, rest = rest.partition(hidden)
+                          if end:
+                              hidden = None
+                      else:
+                          start = re.search(r"<!--|<(pre|code|script|style|textarea)\b", rest)
+                          if not start:
+                              break
+                          hidden = "-->" if not start[1] else "</" + start[1] + ">"
+                          rest = rest[start.end():]
+              return False
+
+
+          if sys.argv[1:] == ["--event"]:
+              with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as event:
+                  body = json.load(event)["pull_request"]["body"] or ""
+          else:
+              body = sys.stdin.buffer.read().decode("utf-8")
+          if not valid(body):
+              sys.exit("Expected one visible SKILL Revision line with distinct full lowercase SHAs.")
+          # END skill-revision

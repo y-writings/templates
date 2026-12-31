@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+const workflow = readFileSync(
+	".github/workflows/00-semantic-pr-check.yaml",
+	"utf8",
+);
+const job = workflow.split("\n  skill-revision:\n")[1];
+
+test("revision check is public opt-in and isolated from title permissions", () => {
+	assert.match(
+		job,
+		/^ {4}if: github\.event\.repository\.visibility == 'public' && vars\.SKILL_REVISION_REQUIRED == 'true'\n {4}permissions: \{\}\n {4}runs-on: ubuntu-latest\n {4}steps:\n {6}- name: Check measured revisions\n {8}shell: python3 -I -B \{0\} --event\n {8}run: \|\n/,
+	);
+	assert.doesNotMatch(
+		job,
+		/uses:|\$\{\{|secrets\.|github\.token|checkout|requests|urllib|subprocess|\beval\(/,
+	);
+});
+
+test("workflow event and local stdin enforce the same measured format", (t) => {
+	const dir = mkdtempSync(join(tmpdir(), "skill-revision-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const script = join(dir, "check.py");
+	const event = join(dir, "event.json");
+	writeFileSync(
+		script,
+		job.split("        run: |\n")[1].replace(/^ {10}/gm, ""),
+	);
+	const a = "abcdef1234".repeat(4);
+	const b = "0123456789".repeat(4);
+	const line = `SKILL Revision: ${a}`;
+	const fence = "```";
+	const good = [
+		line,
+		`# Title\r\n\r\n${line}, ${b}\r\n\r\n<!-- stats -->`,
+		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
+	];
+	const bad = [
+		null,
+		"",
+		"SKILL Revision:",
+		...[
+			"",
+			"<sha>",
+			"unavailable\nNo measurement",
+			a.slice(1),
+			`${a}a`,
+			a.toUpperCase(),
+			"0".repeat(40),
+			`${a}, ${a}`,
+			`${a},${b}`,
+			`${a},  ${b}`,
+			`${a}, `,
+			`${a} `,
+		].map((value) => `SKILL Revision: ${value}`),
+		`${line}\n${line}`,
+		`    ${line}`,
+		`- ${line}`,
+		`> ${line}`,
+		`<!-- ${line} -->`,
+		`<!--\n${line}\n-->`,
+		`<pre>\n${line}\n</pre>`,
+		`${fence}text\n${line}\n${fence}`,
+		`  ~~~~\n~~~\n${line}\n~~~~`,
+		`~~~\n${line}`,
+		readFileSync(".github/pull_request_template.md", "utf8"),
+	];
+	for (const body of [...good, ...bad]) {
+		writeFileSync(event, JSON.stringify({ pull_request: { body } }));
+		const ci = spawnSync("python3", ["-I", "-B", script, "--event"], {
+			env: { ...process.env, GITHUB_EVENT_PATH: event },
+			encoding: "utf8",
+		});
+		const local = spawnSync("mise", ["run", "00:skill-revision"], {
+			input: body ?? "",
+			encoding: "utf8",
+		});
+		for (const result of [ci, local]) {
+			assert.equal(
+				result.status,
+				good.includes(body) ? 0 : 1,
+				`${body}\n${result.stderr}`,
+			);
+			if (!good.includes(body))
+				assert.match(result.stderr, /Expected one visible/);
+		}
+	}
+});

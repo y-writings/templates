@@ -149,3 +149,31 @@ and expiration.
 
 The workflow finishes after posting the request. Cursor monitors the
 review and handles any fixes.
+
+## Rolling out the skill revision check
+
+Start with [local checks for human PRs and completion reports](CONTRIBUTING.md#shared-skill-revision).
+The shared semantic workflow and baseline mise task carry the same checker
+within the existing driftline contract. Keep the workflow and task together.
+The pilot remains pinned to its original source and file set.
+
+Leave the repository variable unset while existing automation produces
+sync PRs without measurements. Inventory those producers and outstanding PRs
+before enforcement. Arrange measured output or pause those flows for a
+separate decision. No bot, branch, author or automatic approval bypasses
+the format check. Existing title checks and approval jobs remain independent.
+
+Once a public repository has the reviewed workflow on its base and all PR
+sources are ready, an administrator can opt in with the Actions variable
+`SKILL_REVISION_REQUIRED=true`. Check a PR with a missing value, edit the
+body to supply a measured value and confirm the latest `skill-revision`
+result before considering a required status. Verify the final body locally
+after automated edits that may not trigger another run. Leave private
+repositories on local checks only.
+
+The job uses the existing pull request events, including edits. It reads
+the runner event file with no token permissions, checkout, secrets or
+network calls. The workflow definition itself can change in a PR. Review
+workflow and task changes against the trusted base and run the local check
+from that base, especially for PRs changing the checker. Never run an
+untrusted PR's mise configuration to validate its report.
