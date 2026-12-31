@@ -114,20 +114,29 @@ jobs:
                       return re.compile(r"^[ \t]*$")
 
 
-          def list_indent(content):
+          def list_indent(content, levels):
               # Each list marker consumes one to four spaces of padding.
               # Additional indentation beyond four starts indented code.
               marker = re.compile(r" {0,3}(?:[-+*]|[0-9]{1,9}[.)]) (?: {0,3}(?! ))?")
-              pos = 0
+              # Keep ancestor list padding through blank lines and dedents.
+              if content.strip(" "):
+                  padding = len(content) - len(content.lstrip(" "))
+                  while levels and levels[-1] > padding:
+                      levels.pop()
+              pos = levels[-1] if levels else 0
+              new_item = False
               while item := marker.match(content, pos):
                   pos = item.end()
-              return pos
+                  levels.append(pos)
+                  new_item = True
+              return pos, new_item
 
 
           def quote_content(lines):
               # Only paragraphs allow lazy continuations. Hide quoted block
               # contents from the inline span index, retaining source columns.
-              depth = indent = 0
+              depth = indent = list_depth = 0
+              levels = []
               end = None
               for line in lines:
                   # Consume just one column after each marker, even inside a tab.
@@ -140,9 +149,12 @@ jobs:
                       end = None
                       depth = 0
                   if not end and explicit:
-                      indent = list_indent(content)
+                      if explicit != list_depth:
+                          levels.clear()
+                          list_depth = explicit
+                      indent, new_item = list_indent(content, levels)
                       block = content[indent:]
-                      new_block = explicit != depth or indent > 0
+                      new_block = explicit != depth or new_item
                       depth = explicit
                       if fence := opening_fence(block):
                           end = fence_end(fence)
@@ -161,6 +173,8 @@ jobs:
                       continue
                   if not content.strip(" \t") or standalone(content) or opening_fence(content):
                       depth = 0
+                  if not explicit and not depth:
+                      levels.clear()
                   yield depth, content
 
 
