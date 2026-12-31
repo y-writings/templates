@@ -63,20 +63,6 @@ jobs:
               return rows
 
 
-          def quote_content(lines):
-              # A paragraph can continue without repeating its blockquote markers.
-              # Keep the original columns for matching runs in the source lines.
-              depth = 0
-              for line in lines:
-                  prefix = re.match(r"(?: {0,3}>[ \t]?)*", line)
-                  content = line[prefix.end():]
-                  if prefix.end():
-                      depth = prefix[0].count(">")
-                  elif not content.strip(" \t") or standalone(content) or opening_fence(content):
-                      depth = 0
-                  yield depth, content
-
-
           # These HTML blocks start at a line boundary even without a closing ">".
           raw_block = re.compile(
               r" {0,3}<(pre|script|style|textarea)(?=[ \t>]|$)", re.I | re.ASCII
@@ -93,6 +79,50 @@ jobs:
               r"param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|"
               r"track|ul)(?=[ \t>]|/>|$)", re.I | re.ASCII,
           )
+
+
+          def fence_end(fence):
+              return re.compile(r"^ {0,3}" + fence[0] + "{%d,}[ \t]*$" % len(fence))
+
+
+          def quote_content(lines):
+              # Only paragraphs allow lazy continuations. Hide quoted block
+              # contents from the inline span index, retaining source columns.
+              depth = 0
+              end = None
+              for line in lines:
+                  prefix = re.match(r"(?: {0,3}>[ \t]?)*", line)
+                  explicit = prefix[0].count(">")
+                  content = line[prefix.end():]
+                  if end and explicit < depth:
+                      end = None
+                      depth = 0
+                  if not end and explicit:
+                      new_block = explicit != depth
+                      depth = explicit
+                      if fence := opening_fence(content):
+                          end = fence_end(fence)
+                          yield depth, ""
+                          continue
+                      if re.match(r" {0,3}<!--", content):
+                          end = re.compile("-->")
+                      elif raw_block.match(content):
+                          end = re.compile(r"</(?:pre|script|style|textarea)>", re.I)
+                      elif block_tag.match(content):
+                          end = re.compile(r"^[ \t]*$")
+                      elif new_block and content.expandtabs(4).startswith("    "):
+                          yield 0, ""
+                          depth = 0
+                          continue
+                  if end:
+                      if explicit == depth and end.search(content):
+                          end = None
+                          depth = 0
+                      yield depth, ""
+                      continue
+                  if not content.strip(" \t") or standalone(content) or opening_fence(content):
+                      depth = 0
+                  yield depth, content
 
 
           def span_ends(lines, indented):
@@ -189,7 +219,7 @@ jobs:
                   if row < until:
                       continue
                   if fence:
-                      if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}[ \t]*" % len(fence), line):
+                      if fence_end(fence).match(line):
                           fence = None
                       continue
                   scanner = tokens
