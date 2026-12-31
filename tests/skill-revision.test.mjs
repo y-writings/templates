@@ -36,6 +36,10 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`Use the <code-block> custom element.\n\n${line}`,
+		`<pre-commit> and <script-info>\n${line}`,
+		`[details](example "visible")\n${line}`,
+		`![visible](image)\n${line}`,
 		`# Literal \` token\n${line}\nA later \` token.`,
 		`Earlier \`\n${line}\n### Heading \``,
 		`### Example \`<!--\`\n${line}`,
@@ -61,6 +65,11 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`<code class="example">\n${line}\n</code>`,
+		`[details](example "Details\n${line}\nmore details")`,
+		`[details](<example>\n'Notes\n${line}\nend')`,
+		`[ref]: example (Details\n${line}\nend)`,
+		`![alt\n${line}\ntext](image)`,
 		`#Literal \` token\n${line}\nA later \` token.`,
 		`Earlier \`\n<!-- \`\n${line}`,
 		`Paragraph\n    <!--\n${line}`,

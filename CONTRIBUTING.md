@@ -14,7 +14,9 @@ For each task completion and PR, record the full commit of the canonical
 skills repository actually used by the native distribution for that run.
 Read the measured revision from the run record. Never substitute a branch
 tip, the project commit or an example. Use one unindented plain-text line,
-outside comments and code, with no trailing whitespace.
+outside comments and code, with no trailing whitespace. Leave a blank line
+before the field to separate it from link titles and image descriptions.
+The checker uses conservative Markdown rules and can reject ambiguous markup.
 
 ```text
 SKILL Revision: <sha>
