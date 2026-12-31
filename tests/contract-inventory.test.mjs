@@ -24,6 +24,7 @@ test("every workflow file is registered in the driftline contract", async () => 
 	const localWorkflows = new Set([
 		".github/workflows/verify.yaml",
 		".github/workflows/templates-sync-pilot.yaml",
+		".github/workflows/deployment-protection-probe.yml",
 	]);
 	const registered = new Set(
 		contractPaths(contract).filter((path) =>
