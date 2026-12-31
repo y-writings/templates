@@ -114,27 +114,52 @@ jobs:
               return before.rfind("![") > before.rfind("]")
 
 
+          def tag_end(line, pos, quote):
+              # A quoted attribute may span multiple lines and contain ">".
+              while pos < len(line):
+                  char = line[pos]
+                  pos += 1
+                  if quote:
+                      if char == quote:
+                          quote = ""
+                  elif char in ("'", '"'):
+                      quote = char
+                  elif char == ">":
+                      return pos, None
+              return pos, quote
+
+
           def visible(lines, field):
               indented = indented_rows(lines)
               following = span_ends(lines, indented)
-              tokens = re.compile(r"\\[\\<`]|`+|<!--|<(pre|code|script|style|textarea)(?=[ \t/>]|$)", re.I)
-              fence = hidden = None
+              tokens = re.compile(
+                  r"\\[\\<`]|`+|<!--|<([a-z][a-z0-9-]*)(?=[ \t/>]|$)", re.I | re.ASCII
+              )
+              raw_tags = {"pre", "code", "script", "style", "textarea"}
+              fence = hidden = attribute = None
               until, column = -1, 0
               for row, line in enumerate(lines):
                   if line == field:
-                      return row > until and not (fence or hidden or possible_metadata(lines, row))
+                      return (row > until and not fence and not hidden
+                              and attribute is None and not possible_metadata(lines, row))
                   if row < until:
                       continue
                   if fence:
                       if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}[ \t]*" % len(fence), line):
                           fence = None
                       continue
-                  if not hidden and row in indented:
-                      continue
-                  if not hidden and (fence := opening_fence(line)):
-                      continue
+                  if not hidden and attribute is None:
+                      # Quoted blocks have their own fences and HTML context.
+                      # A top-level field can never be inside a quoted block.
+                      if row in indented or re.match(r" {0,3}>", line):
+                          continue
+                      if fence := opening_fence(line):
+                          continue
                   pos = column if row == until else 0
                   while pos < len(line):
+                      if attribute is not None:
+                          pos, attribute = tag_end(line, pos, attribute)
+                          continue
                       if hidden:
                           end = re.compile(hidden, re.I).search(line, pos)
                           if not end:
@@ -155,8 +180,13 @@ jobs:
                               if row < until:
                                   break
                               pos = column
+                      elif not token[1]:
+                          hidden = "-->"
                       else:
-                          hidden = "-->" if not token[1] else "</" + token[1].lower() + ">"
+                          attribute = ""
+                          name = token[1].lower()
+                          if name in raw_tags:
+                              hidden = r"</" + name + r"\s*>"
               return False
 
 

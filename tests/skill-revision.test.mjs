@@ -36,6 +36,10 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`> \`\`\`html\n> <!--\n> \`\`\`\n\n${line}`,
+		`> > ~~~\n> > <pre>\n> > ~~~\n${line}`,
+		`<div title=">\n<!--">Details</div>\n${line}`,
+		`<pre>sample</pre >\n${line}`,
 		`Use the <code-block> custom element.\n\n${line}`,
 		`<pre-commit> and <script-info>\n${line}`,
 		`[details](example "visible")\n${line}`,
@@ -65,6 +69,9 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`<div title="\n${line}\n">Details</div>`,
+		`<span\n title='>\n\n${line}\n'>Details</span>`,
+		`<!--\n> \`\`\`\n${line}`,
 		`<code class="example">\n${line}\n</code>`,
 		`[details](example "Details\n${line}\nmore details")`,
 		`[details](<example>\n'Notes\n${line}\nend')`,
