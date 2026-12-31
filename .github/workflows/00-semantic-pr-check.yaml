@@ -237,7 +237,6 @@ jobs:
               tokens = re.compile(r"\\[\\<`]|`+|<!--|<")
               raw_tags = {"pre", "code", "script", "style", "textarea"}
               body = "\n".join(lines)
-              quoted_tokens = re.compile(r"\\[\\`]|`+")
               fence = hidden = None
               offset = tag_end = 0
               until, column = -1, 0
@@ -253,14 +252,15 @@ jobs:
                       if fence_end(fence).match(line):
                           fence = None
                       continue
-                  scanner = tokens
+                  quoted = bool(re.match(r" {0,3}>", line))
                   if not hidden and start >= tag_end:
                       if row in indented:
                           continue
                       # Quoted HTML and fences are local to the quote. Inline code
                       # can still cover an unmarked lazy continuation line.
-                      if re.match(r" {0,3}>", line):
-                          scanner = quoted_tokens
+                      if quoted:
+                          if not quotes[row][1]:
+                              continue
                       elif fence := opening_fence(line):
                           continue
                   pos = max(column if row == until else 0, tag_end - start)
@@ -272,7 +272,7 @@ jobs:
                           pos = end.end()
                           hidden = None
                           continue
-                      token = scanner.search(line, pos)
+                      token = tokens.search(line, pos)
                       if not token:
                           break
                       pos = token.end()
@@ -285,6 +285,22 @@ jobs:
                               if row < until:
                                   break
                               pos = column
+                      elif quoted:
+                          # Skip complete inline HTML before looking for an
+                          # opener. Never carry a quoted raw element outside.
+                          absolute = start + token.start()
+                          if token[0] == "<!--":
+                              close = body.find("-->", start + pos)
+                              if close < 0:
+                                  continue
+                              stop = close + 3
+                          elif tag := open_tag.match(body, absolute):
+                              stop = tag.end()
+                          else:
+                              continue
+                          if not re.search(r"\n(?:[ \t]*>)*[ \t]*\n", body[absolute:stop]):
+                              tag_end = stop
+                              pos = stop - start
                       elif token[0] == "<!--":
                           hidden = "-->"
                       else:
