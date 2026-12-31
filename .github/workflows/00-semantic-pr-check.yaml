@@ -30,6 +30,38 @@ jobs:
           import sys
 
 
+          def html_state(line, hidden):
+              # A literal HTML opener inside a code span is just text. Index the
+              # next equal-length run so unmatched backticks cannot mask comments.
+              following = {}
+              last = {}
+              for run in reversed(list(re.finditer(r"`+", line))):
+                  size = len(run[0])
+                  if size in last:
+                      following[run.start()] = last[size]
+                  last[size] = run.end()
+
+              tokens = re.compile(r"`+|<!--|<(pre|code|script|style|textarea)\b", re.I)
+              pos = 0
+              while pos < len(line):
+                  if hidden:
+                      end = re.compile(hidden, re.I).search(line, pos)
+                      if not end:
+                          break
+                      pos = end.end()
+                      hidden = None
+                      continue
+                  token = tokens.search(line, pos)
+                  if not token:
+                      break
+                  pos = token.end()
+                  if token[0].startswith("`"):
+                      pos = following.get(token.start(), pos)
+                  else:
+                      hidden = "-->" if not token[1] else "</" + token[1].lower() + ">"
+              return hidden
+
+
           def valid(body):
               # Keep the field unambiguous even if another copy is commented out.
               lines = body.replace("\r\n", "\n").split("\n")
@@ -58,18 +90,7 @@ jobs:
                       if opening and (opening[1][0] == "~" or "`" not in line[opening.end():]):
                           fence = opening[1]
                           continue
-                  rest = line.lower()
-                  while rest:
-                      if hidden:
-                          _, end, rest = rest.partition(hidden)
-                          if end:
-                              hidden = None
-                      else:
-                          start = re.search(r"<!--|<(pre|code|script|style|textarea)\b", rest)
-                          if not start:
-                              break
-                          hidden = "-->" if not start[1] else "</" + start[1] + ">"
-                          rest = rest[start.end():]
+                  hidden = html_state(line, hidden)
               return False
 
 
