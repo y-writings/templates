@@ -36,14 +36,29 @@ jobs:
                   return match[1]
 
 
-          def span_ends(lines):
+          def indented_rows(lines):
+              # Indented code cannot interrupt a paragraph. Once started,
+              # it continues through blank lines and further indented rows.
+              rows = set()
+              can_start = True
+              for row, line in enumerate(lines):
+                  if not line.strip(" \t"):
+                      can_start = True
+                  elif can_start and line.expandtabs(4).startswith("    "):
+                      rows.add(row)
+                  else:
+                      can_start = bool(re.match(r" {0,3}#{1,6}(?:\s|$)", line))
+              return rows
+
+
+          def span_ends(lines, indented):
               # Within a paragraph, pair each backtick run with the next run
               # of equal length. Unmatched delimiters remain literal.
               following = {}
               last = {}
               for row in reversed(range(len(lines))):
                   line = lines[row]
-                  if not line.strip() or opening_fence(line):
+                  if row in indented or not line.strip(" \t") or opening_fence(line):
                       last.clear()
                       continue
                   for run in reversed(list(re.finditer(r"`+", line))):
@@ -59,7 +74,8 @@ jobs:
 
 
           def visible(lines, field):
-              following = span_ends(lines)
+              indented = indented_rows(lines)
+              following = span_ends(lines, indented)
               tokens = re.compile(r"\\[\\<`]|`+|<!--|<(pre|code|script|style|textarea)\b", re.I)
               fence = hidden = None
               until, column = -1, 0
@@ -71,6 +87,8 @@ jobs:
                   if fence:
                       if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}[ \t]*" % len(fence), line):
                           fence = None
+                      continue
+                  if not hidden and row in indented:
                       continue
                   if not hidden and (fence := opening_fence(line)):
                       continue
