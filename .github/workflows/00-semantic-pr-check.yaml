@@ -104,7 +104,7 @@ jobs:
           )
 
 
-          def quoted_html_end(content, new_block):
+          def html_block_end(content, new_block):
               # CommonMark HTML block types 1-6 can interrupt a paragraph.
               if raw_block.match(content):
                   return re.compile(r"</(?:pre|script|style|textarea)>", re.I)
@@ -169,7 +169,7 @@ jobs:
                           end = fence_end(fence)
                           yield depth, ""
                           continue
-                      end = quoted_html_end(block, new_block)
+                      end = html_block_end(block, new_block)
                       if new_block and block.startswith("    "):
                           yield 0, ""
                           depth = 0
@@ -180,7 +180,8 @@ jobs:
                           depth = 0
                       yield depth, ""
                       continue
-                  if not content.strip(" \t") or standalone(content) or opening_fence(content):
+                  if (not content.strip(" \t") or standalone(content) or opening_fence(content)
+                          or (not explicit and html_block_end(content, False))):
                       depth = 0
                   if not explicit and not depth:
                       levels.clear()
@@ -222,8 +223,8 @@ jobs:
                   # Keep same-line spans in headings. A new list item, quote
                   # or HTML block also interrupts the preceding paragraph.
                   if (isolated or (row and depth != quotes[row - 1][0])
-                          or raw_block.match(content) or block_tag.match(content)
-                          or re.match(r" {0,3}(?:(?:[-+*]|1[.)])[ \t]|<!--)", content)):
+                          or html_block_end(content, False)
+                          or re.match(r" {0,3}(?:[-+*]|1[.)])[ \t]", content)):
                       limit = start - 1
                       last.clear()
               return following, limits

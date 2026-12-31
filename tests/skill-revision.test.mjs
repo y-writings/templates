@@ -36,6 +36,10 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		...["<?pi?>", "<!DOCTYPE html>", "<![CDATA[text]]>"].flatMap((block) => [
+			`> \`\n${block}\n${line}\n> \``,
+			`> text <!--\n${block}\n${line}\n-->`,
+		]),
 		`> text <span\n> title="\`">\n${line}\n> \``,
 		`> > text <span\n> > title="\`">\n${line}\n> > \``,
 		`> text <?pi \` ?>\n${line}\n> \``,
