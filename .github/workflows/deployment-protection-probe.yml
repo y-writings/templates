@@ -1,0 +1,39 @@
+name: Deployment protection probe
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  preflight:
+    name: preflight
+    if: |-
+      github.repository == 'y-writings/templates' &&
+      github.repository_id == '1201016915' &&
+      github.repository_owner_id == '96107941' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 &&
+      github.actor_id == github.repository_owner_id &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # GitHub expressions compare strings case-insensitively.
+      - shell: bash
+        run: |
+          [[ "$GITHUB_REF" == 'refs/heads/main' ]]
+          echo 'preflight passed'
+  probe:
+    name: probe
+    needs: preflight
+    # A single-job rerun can reuse the previous preflight result.
+    if: |-
+      needs.preflight.result == 'success' &&
+      github.run_attempt == 1 &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    environment: deployment-protection-probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo 'deployment-protection-probe reached'
