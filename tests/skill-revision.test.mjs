@@ -36,6 +36,11 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`> [first]: /one\n> [second]: /two "\`"\n${line}\n> \``,
+		`> [ref]: /url "\`"\n${line}\n> \``,
+		`> [ref]: /url\`\n${line}\n> \``,
+		`> [ref]: <url>\n> 'title \`'\n${line}\n> \``,
+		`> [ref]: /url (title \`)\n${line}\n> \``,
 		`> [example](https://example.com/\`)\n${line}\n> \``,
 		`> ![example](<path with \`>)\n${line}\n> \``,
 		`> [example](a(b\`)c)\n${line}\n> \``,
@@ -143,6 +148,9 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`> ordinary\n> [ref]: /url "\`"\n${line}\n> \``,
+		`> [ref]: /url "\`" extra\n${line}\n> \``,
+		`> [ref]: /url\n> text \`\n${line}\n> \``,
 		`> [example](url\`) \`\n${line}\n> \``,
 		`> [example](url\`\n${line}\n> \``,
 		`> \\[example](url\`)\n${line}\n> \``,

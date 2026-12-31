@@ -276,6 +276,14 @@ jobs:
               return len(body)
 
 
+          link_title = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\))"""
+          reference = re.compile(
+              r"\[(?:\\.|[^\[\]\\\n])+\]:[ \t]*\n?[ \t]*"
+              r"(?:<(?:\\.|[^\\<>\n])*>|[^\s<]\S*)"
+              r"(?:[ \t\n]+" + link_title + r")?[ \t]*(?=\n|$)", re.S,
+          )
+
+
           def link_end(body, pos, limit):
               # After a link or image label, consume only a complete destination
               # and optional title. Bare destinations allow balanced parentheses.
@@ -303,8 +311,7 @@ jobs:
                   if depth:
                       return
               suffix = re.compile(
-                  r"""(?:[ \t\n]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?"""
-                  r"[ \t\n]*\)", re.S,
+                  r"(?:[ \t\n]+" + link_title + r")?[ \t\n]*\)", re.S,
               ).match(body, pos, limit)
               if suffix:
                   return suffix.end()
@@ -324,6 +331,7 @@ jobs:
               labels = 0
               raw_tags = {"pre", "code", "script", "style", "textarea"}
               fence = hidden = None
+              definition_end = -2
               offset = tag_end = 0
               until, column = -1, 0
               for row, line in enumerate(lines):
@@ -339,7 +347,8 @@ jobs:
                           fence = None
                       continue
                   quoted = bool(re.match(r" {0,3}>", line))
-                  if not row or limits[row] != limits[row - 1]:
+                  paragraph_start = not row or limits[row] != limits[row - 1]
+                  if paragraph_start:
                       labels = 0
                   scanner = quoted_tokens if quoted else tokens
                   if not hidden and start >= tag_end:
@@ -350,6 +359,13 @@ jobs:
                       if quoted:
                           if not quotes[row][1]:
                               continue
+                          # Consecutive definitions can precede paragraph text.
+                          if paragraph_start or start == definition_end + 1:
+                              first = start + len(line) - len(quoted_body[start:start + len(line)].lstrip())
+                              definition = reference.match(quoted_body, first, limits[row])
+                              if definition:
+                                  definition_end = tag_end = definition.end()
+                                  continue
                       elif fence := opening_fence(line):
                           continue
                   pos = max(column if row == until else 0, tag_end - start)
