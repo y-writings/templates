@@ -36,6 +36,9 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`Handle \`<!--\ncorrectly\`.\n${line}`,
+		`Example \`\`text\n\` <pre>\nend\`\` then <!-- ok -->\n${line}`,
+		`Literal \`\n\n${line}\n\n\``,
 		`Handle \`<!--\` tokens correctly.\n${line}`,
 		`Explain \`<pre>\` and \`\`a \` <!--\`\` here.\n${line}`,
 		`<!-- \` --> \`<code>\`\n${line}`,
@@ -44,6 +47,9 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`Inside \`code\n${line}\nend\``,
+		`\`\`code\n\`\n${line}\n\`\``,
+		`Example \`<!--\nend\` <!--\n${line}`,
 		`Unmatched \` <!--\n${line}`,
 		`Example \`<!--\` then <!--\n${line}`,
 		`<!-- \`<pre>\`\n${line}`,

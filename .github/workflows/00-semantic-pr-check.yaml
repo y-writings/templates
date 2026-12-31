@@ -30,36 +30,69 @@ jobs:
           import sys
 
 
-          def html_state(line, hidden):
-              # A literal HTML opener inside a code span is just text. Index the
-              # next equal-length run so unmatched backticks cannot mask comments.
+          def opening_fence(line):
+              match = re.match(r" {0,3}(`{3,}|~{3,})", line)
+              if match and (match[1][0] == "~" or "`" not in line[match.end():]):
+                  return match[1]
+
+
+          def span_ends(lines):
+              # Within a paragraph, pair each backtick run with the next run
+              # of equal length. Unmatched delimiters remain literal.
               following = {}
               last = {}
-              for run in reversed(list(re.finditer(r"`+", line))):
-                  size = len(run[0])
-                  if size in last:
-                      following[run.start()] = last[size]
-                  last[size] = run.end()
-
-              tokens = re.compile(r"`+|<!--|<(pre|code|script|style|textarea)\b", re.I)
-              pos = 0
-              while pos < len(line):
-                  if hidden:
-                      end = re.compile(hidden, re.I).search(line, pos)
-                      if not end:
-                          break
-                      pos = end.end()
-                      hidden = None
+              for row in reversed(range(len(lines))):
+                  line = lines[row]
+                  if not line.strip() or opening_fence(line):
+                      last.clear()
                       continue
-                  token = tokens.search(line, pos)
-                  if not token:
-                      break
-                  pos = token.end()
-                  if token[0].startswith("`"):
-                      pos = following.get(token.start(), pos)
-                  else:
-                      hidden = "-->" if not token[1] else "</" + token[1].lower() + ">"
-              return hidden
+                  for run in reversed(list(re.finditer(r"`+", line))):
+                      size = len(run[0])
+                      if size in last:
+                          following[row, run.start()] = last[size]
+                      last[size] = (row, run.end())
+              return following
+
+
+          def visible(lines, field):
+              following = span_ends(lines)
+              tokens = re.compile(r"`+|<!--|<(pre|code|script|style|textarea)\b", re.I)
+              fence = hidden = None
+              until, column = -1, 0
+              for row, line in enumerate(lines):
+                  if line == field:
+                      return row > until and not (fence or hidden)
+                  if row < until:
+                      continue
+                  if fence:
+                      if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}[ \t]*" % len(fence), line):
+                          fence = None
+                      continue
+                  if not hidden and (fence := opening_fence(line)):
+                      continue
+                  pos = column if row == until else 0
+                  while pos < len(line):
+                      if hidden:
+                          end = re.compile(hidden, re.I).search(line, pos)
+                          if not end:
+                              break
+                          pos = end.end()
+                          hidden = None
+                          continue
+                      token = tokens.search(line, pos)
+                      if not token:
+                          break
+                      pos = token.end()
+                      if token[0].startswith("`"):
+                          closing = following.get((row, token.start()))
+                          if closing:
+                              until, column = closing
+                              if row < until:
+                                  break
+                              pos = column
+                      else:
+                          hidden = "-->" if not token[1] else "</" + token[1].lower() + ">"
+              return False
 
 
           def valid(body):
@@ -75,23 +108,7 @@ jobs:
               if "0" * 40 in values or len(set(values)) != len(values):
                   return False
 
-              # Track block delimiters in order. A fence in a comment (or the
-              # reverse) must not change the state outside the enclosing block.
-              fence = hidden = None
-              for line in lines:
-                  if line == field:
-                      return not (fence or hidden)
-                  if fence:
-                      if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}[ \t]*" % len(fence), line):
-                          fence = None
-                      continue
-                  if not hidden:
-                      opening = re.match(r" {0,3}(`{3,}|~{3,})", line)
-                      if opening and (opening[1][0] == "~" or "`" not in line[opening.end():]):
-                          fence = opening[1]
-                          continue
-                  hidden = html_state(line, hidden)
-              return False
+              return visible(lines, field)
 
 
           if sys.argv[1:] == ["--event"]:
