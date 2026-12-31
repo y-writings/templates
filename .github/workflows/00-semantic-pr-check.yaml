@@ -77,6 +77,12 @@ jobs:
                   yield depth, content
 
 
+          # These HTML blocks start at a line boundary even without a closing ">".
+          raw_block = re.compile(
+              r" {0,3}<(pre|script|style|textarea)(?=[ \t>]|$)", re.I | re.ASCII
+          )
+
+
           def span_ends(lines, indented):
               # Within a paragraph, pair each backtick run with the next run
               # of equal length. Unmatched delimiters remain literal.
@@ -103,10 +109,9 @@ jobs:
                       last[size] = (row, run.end())
                   # Keep same-line spans in headings. A new list item, quote
                   # or HTML block also interrupts the preceding paragraph.
-                  if isolated or (row and depth != quotes[row - 1][0]) or re.match(
-                      r" {0,3}(?:(?:[-+*]|1[.)])[ \t]|<!--|<(?:pre|script|style|textarea)(?=[ \t/>]|$))",
-                      content, re.I,
-                  ):
+                  if (isolated or (row and depth != quotes[row - 1][0])
+                          or raw_block.match(content)
+                          or re.match(r" {0,3}(?:(?:[-+*]|1[.)])[ \t]|<!--)", content)):
                       last.clear()
               return following
 
@@ -199,6 +204,9 @@ jobs:
                       else:
                           tag = open_tag.match(body, start + token.start())
                           if not tag:
+                              block = raw_block.match(line)
+                              if block and token.start() == block.start(1) - 1:
+                                  hidden = r"</" + block[1].lower() + r"\s*>"
                               continue
                           tag_end = tag.end()
                           pos = tag_end - start
