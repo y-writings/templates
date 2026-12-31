@@ -276,6 +276,40 @@ jobs:
               return len(body)
 
 
+          def link_end(body, pos, limit):
+              # After a link or image label, consume only a complete destination
+              # and optional title. Bare destinations allow balanced parentheses.
+              if not body.startswith("(", pos, limit):
+                  return
+              pos = re.compile(r"[ \t\n]*").match(body, pos + 1, limit).end()
+              if body.startswith("<", pos, limit):
+                  dest = re.compile(r"<(?:\\[^\n]|[^\\<>\n])*>").match(body, pos, limit)
+                  if not dest:
+                      return
+                  pos = dest.end()
+              else:
+                  depth = 0
+                  while pos < limit and ord(body[pos]) > 32:
+                      if body[pos] == "\\" and pos + 1 < limit and body[pos + 1] in "\\()":
+                          pos += 2
+                          continue
+                      if body[pos] == "(":
+                          depth += 1
+                      elif body[pos] == ")":
+                          if not depth:
+                              return pos + 1
+                          depth -= 1
+                      pos += 1
+                  if depth:
+                      return
+              suffix = re.compile(
+                  r"""(?:[ \t\n]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^()\\])*\)))?"""
+                  r"[ \t\n]*\)", re.S,
+              ).match(body, pos, limit)
+              if suffix:
+                  return suffix.end()
+
+
           def visible(lines, field):
               indented = indented_rows(lines)
               quotes = list(quote_content(lines))
@@ -286,6 +320,8 @@ jobs:
               )
               following, limits = inline_index(lines, indented, quotes, body)
               tokens = re.compile(r"\\[\\<`]|`+|<!--|<")
+              quoted_tokens = re.compile(r"\\[\\<`\[\]]|`+|<!--|<|\[|\]")
+              labels = 0
               raw_tags = {"pre", "code", "script", "style", "textarea"}
               fence = hidden = None
               offset = tag_end = 0
@@ -303,6 +339,9 @@ jobs:
                           fence = None
                       continue
                   quoted = bool(re.match(r" {0,3}>", line))
+                  if not row or limits[row] != limits[row - 1]:
+                      labels = 0
+                  scanner = quoted_tokens if quoted else tokens
                   if not hidden and start >= tag_end:
                       if row in indented:
                           continue
@@ -322,13 +361,21 @@ jobs:
                           pos = end.end()
                           hidden = None
                           continue
-                      token = tokens.search(line, pos)
+                      token = scanner.search(line, pos)
                       if not token:
                           break
                       pos = token.end()
                       if token[0].startswith("\\"):
                           continue
-                      if token[0].startswith("`"):
+                      if token[0] == "[":
+                          labels += 1
+                      elif token[0] == "]":
+                          if labels:
+                              labels -= 1
+                              if stop := link_end(quoted_body, start + pos, limits[row]):
+                                  tag_end = stop
+                                  pos = stop - start
+                      elif token[0].startswith("`"):
                           closing = following.get((row, token.start()))
                           if closing:
                               until, column = closing

@@ -36,6 +36,12 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`> [example](https://example.com/\`)\n${line}\n> \``,
+		`> ![example](<path with \`>)\n${line}\n> \``,
+		`> [example](a(b\`)c)\n${line}\n> \``,
+		`> ![example](image "title \`")\n${line}\n> \``,
+		`> [example](url\n> 'title \`')\n${line}\n> \``,
+		`> [example](url (title \`))\n${line}\n> \``,
 		...["- - -", "* * *", "-  -   -"].map(
 			(rule) => `> ${rule}\n>     \`\n${line}\n> \``,
 		),
@@ -137,6 +143,9 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`> [example](url\`) \`\n${line}\n> \``,
+		`> [example](url\`\n${line}\n> \``,
+		`> \\[example](url\`)\n${line}\n> \``,
 		`> - - item\n>     \`\n${line}\n>     \``,
 		`> - > text \`\n${line}\n>   > \``,
 		`> - > ~~~\n>   > ~~~\n>   > \`\n${line}\n>   > \``,
