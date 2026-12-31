@@ -36,6 +36,8 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`>\t  \`\n${line}\n> \``,
+		`> \t  \`\n${line}\n> \``,
 		`> ~~~\n> \`\n${line}\n> \``,
 		`> > ${fence}js\n> > \`\n${line}\n> > \``,
 		`> ~~~~\n> ~~~\n> \`\n${line}\n> \``,
@@ -87,6 +89,8 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`>\t \`\n${line}\n> \``,
+		`> \t \`\n${line}\n> \``,
 		`> ~~~\n> ~~~~\n> \`\n${line}\n> \``,
 		`> ~~~\n\n> \`\n${line}\n> \``,
 		`<div title=">\n${line}\n</div>`,

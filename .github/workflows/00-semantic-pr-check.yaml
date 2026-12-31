@@ -91,9 +91,11 @@ jobs:
               depth = 0
               end = None
               for line in lines:
-                  prefix = re.match(r"(?: {0,3}>[ \t]?)*", line)
+                  # Consume just one column after each marker, even inside a tab.
+                  expanded = line.expandtabs(4)
+                  prefix = re.match(r"(?: {0,3}> ?)*", expanded)
                   explicit = prefix[0].count(">")
-                  content = line[prefix.end():]
+                  content = expanded[prefix.end():]
                   if end and explicit < depth:
                       end = None
                       depth = 0
@@ -110,7 +112,7 @@ jobs:
                           end = re.compile(r"</(?:pre|script|style|textarea)>", re.I)
                       elif block_tag.match(content):
                           end = re.compile(r"^[ \t]*$")
-                      elif new_block and content.expandtabs(4).startswith("    "):
+                      elif new_block and content.startswith("    "):
                           yield 0, ""
                           depth = 0
                           continue
