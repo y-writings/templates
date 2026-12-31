@@ -36,6 +36,12 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 	const line = `SKILL Revision: ${a}`;
 	const fence = "```";
 	const good = [
+		`Handle a<b and b<c.\n\n${line}`,
+		`Compare a<b and c>d.\n\n${line}`,
+		`> \`\n>\n${line}\n> \``,
+		`> \`\n\n${line}\n> \``,
+		`> \`example\n> end\`\n${line}`,
+		`> \`\n${line}\n> \`\``,
 		`> \`\`\`html\n> <!--\n> \`\`\`\n\n${line}`,
 		`> > ~~~\n> > <pre>\n> > ~~~\n${line}`,
 		`<div title=">\n<!--">Details</div>\n${line}`,
@@ -69,6 +75,11 @@ test("workflow event and local stdin enforce the same measured format", (t) => {
 		`<!--\n~~~\n-->\n${fence}js\n<!--\n${fence}\n${line}\n$(exit 1) \${{ secrets.TEST }}`,
 	];
 	const bad = [
+		`> \`\n${line}\n> \``,
+		`> example \`\`\nlazy continuation\n${line}\n> end\`\``,
+		`> > \`\n${line}\n\``,
+		`a<b <!--\n\n${line}\n-->`,
+		`<span data-x=ok disabled title=">\n${line}\n">text</span>`,
 		`<div title="\n${line}\n">Details</div>`,
 		`<span\n title='>\n\n${line}\n'>Details</span>`,
 		`<!--\n> \`\`\`\n${line}`,

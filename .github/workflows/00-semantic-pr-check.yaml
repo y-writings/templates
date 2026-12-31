@@ -63,17 +63,33 @@ jobs:
               return rows
 
 
+          def quote_content(lines):
+              # A paragraph can continue without repeating its blockquote markers.
+              # Keep the original columns for matching runs in the source lines.
+              depth = 0
+              for line in lines:
+                  prefix = re.match(r"(?: {0,3}>[ \t]?)*", line)
+                  content = line[prefix.end():]
+                  if prefix.end():
+                      depth = prefix[0].count(">")
+                  elif not content.strip(" \t") or standalone(content) or opening_fence(content):
+                      depth = 0
+                  yield depth, content
+
+
           def span_ends(lines, indented):
               # Within a paragraph, pair each backtick run with the next run
               # of equal length. Unmatched delimiters remain literal.
+              quotes = list(quote_content(lines))
               following = {}
               last = {}
               for row in reversed(range(len(lines))):
                   line = lines[row]
-                  if row in indented or not line.strip(" \t") or opening_fence(line):
+                  depth, content = quotes[row]
+                  if row in indented or not content.strip(" \t") or opening_fence(content):
                       last.clear()
                       continue
-                  isolated = standalone(line)
+                  isolated = standalone(content)
                   if isolated:
                       last.clear()
                   for run in reversed(list(re.finditer(r"`+", line))):
@@ -87,9 +103,9 @@ jobs:
                       last[size] = (row, run.end())
                   # Keep same-line spans in headings. A new list item, quote
                   # or HTML block also interrupts the preceding paragraph.
-                  if isolated or re.match(
-                      r" {0,3}(?:>|(?:[-+*]|1[.)])[ \t]|<!--|<(?:pre|script|style|textarea)(?=[ \t/>]|$))",
-                      line, re.I,
+                  if isolated or (row and depth != quotes[row - 1][0]) or re.match(
+                      r" {0,3}(?:(?:[-+*]|1[.)])[ \t]|<!--|<(?:pre|script|style|textarea)(?=[ \t/>]|$))",
+                      content, re.I,
                   ):
                       last.clear()
               return following
@@ -114,52 +130,50 @@ jobs:
               return before.rfind("![") > before.rfind("]")
 
 
-          def tag_end(line, pos, quote):
-              # A quoted attribute may span multiple lines and contain ">".
-              while pos < len(line):
-                  char = line[pos]
-                  pos += 1
-                  if quote:
-                      if char == quote:
-                          quote = ""
-                  elif char in ("'", '"'):
-                      quote = char
-                  elif char == ">":
-                      return pos, None
-              return pos, quote
+          # Only complete open tags can hide text. In particular, a comparison
+          # such as a<b must not start an unterminated attribute or raw element.
+          open_tag = re.compile(
+              r"<([a-z][a-z0-9-]*)"
+              r"(?:[ \t\n\f\r]+[a-z_:][a-z0-9_.:-]*"
+              r"""(?:[ \t\n\f\r]*=[ \t\n\f\r]*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*"""
+              r"[ \t\n\f\r]*/?>", re.I | re.ASCII,
+          )
 
 
           def visible(lines, field):
               indented = indented_rows(lines)
               following = span_ends(lines, indented)
-              tokens = re.compile(
-                  r"\\[\\<`]|`+|<!--|<([a-z][a-z0-9-]*)(?=[ \t/>]|$)", re.I | re.ASCII
-              )
+              tokens = re.compile(r"\\[\\<`]|`+|<!--|<")
               raw_tags = {"pre", "code", "script", "style", "textarea"}
-              fence = hidden = attribute = None
+              body = "\n".join(lines)
+              quoted_tokens = re.compile(r"\\[\\`]|`+")
+              fence = hidden = None
+              offset = tag_end = 0
               until, column = -1, 0
               for row, line in enumerate(lines):
+                  start = offset
+                  offset += len(line) + 1
                   if line == field:
                       return (row > until and not fence and not hidden
-                              and attribute is None and not possible_metadata(lines, row))
+                              and start >= tag_end and not possible_metadata(lines, row))
                   if row < until:
                       continue
                   if fence:
                       if re.fullmatch(r" {0,3}" + fence[0] + "{%d,}[ \t]*" % len(fence), line):
                           fence = None
                       continue
-                  if not hidden and attribute is None:
-                      # Quoted blocks have their own fences and HTML context.
-                      # A top-level field can never be inside a quoted block.
-                      if row in indented or re.match(r" {0,3}>", line):
+                  scanner = tokens
+                  if not hidden and start >= tag_end:
+                      if row in indented:
                           continue
-                      if fence := opening_fence(line):
+                      # Quoted HTML and fences are local to the quote. Inline code
+                      # can still cover an unmarked lazy continuation line.
+                      if re.match(r" {0,3}>", line):
+                          scanner = quoted_tokens
+                      elif fence := opening_fence(line):
                           continue
-                  pos = column if row == until else 0
+                  pos = max(column if row == until else 0, tag_end - start)
                   while pos < len(line):
-                      if attribute is not None:
-                          pos, attribute = tag_end(line, pos, attribute)
-                          continue
                       if hidden:
                           end = re.compile(hidden, re.I).search(line, pos)
                           if not end:
@@ -167,7 +181,7 @@ jobs:
                           pos = end.end()
                           hidden = None
                           continue
-                      token = tokens.search(line, pos)
+                      token = scanner.search(line, pos)
                       if not token:
                           break
                       pos = token.end()
@@ -180,11 +194,15 @@ jobs:
                               if row < until:
                                   break
                               pos = column
-                      elif not token[1]:
+                      elif token[0] == "<!--":
                           hidden = "-->"
                       else:
-                          attribute = ""
-                          name = token[1].lower()
+                          tag = open_tag.match(body, start + token.start())
+                          if not tag:
+                              continue
+                          tag_end = tag.end()
+                          pos = tag_end - start
+                          name = tag[1].lower()
                           if name in raw_tags:
                               hidden = r"</" + name + r"\s*>"
               return False
