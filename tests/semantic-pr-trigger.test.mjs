@@ -23,6 +23,14 @@ test("semantic-pr uses only the pinned action and repository configuration", () 
 	);
 	assert.match(
 		workflow,
-		/ {4}steps:\n {6}- uses: yororaji\/pr-title-action@[0-9a-f]{40}\n {8}with:\n {10}config-path: \.github\/pr-title\.json\n {2}skill-revision:/,
+		/ {4}steps:\n {6}- uses: yororaji\/pr-title-action@[0-9a-f]{40}\n {8}with:\n {10}config-path: \.github\/pr-title\.json\n$/,
 	);
+});
+
+test("the PR template keeps the required revision field", async () => {
+	const template = await readFile(
+		new URL("../.github/pull_request_template.md", import.meta.url),
+		"utf8",
+	);
+	assert.match(template, /^SKILL Revision: /m);
 });
