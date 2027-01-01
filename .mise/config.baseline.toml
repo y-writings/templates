@@ -68,15 +68,3 @@ hooks_dir="$common_git_dir/hooks"
 rm -rf -- "$hooks_dir"
 mkdir -p -- "$hooks_dir"
 '''
-
-[tasks."00:skill-revision"]
-description = "Check a PR body or completion report on stdin from a trusted checkout"
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-
-# Run the same isolated Python as CI. Only the workflow supplies code.
-checker=$(sed -n '/^          # BEGIN skill-revision$/,/^          # END skill-revision$/s/^          //p' .github/workflows/00-semantic-pr-check.yaml)
-[[ "$checker" == '# BEGIN skill-revision'$'\n'*$'\n# END skill-revision' ]]
-python3 -I -B -c "$checker"
-'''

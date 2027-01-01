@@ -16,7 +16,6 @@ Read the measured revision from the run record. Never substitute a branch
 tip, the project commit or an example. Use one unindented plain-text line,
 outside comments and code, with no trailing whitespace. Leave a blank line
 before the field to separate it from link titles and image descriptions.
-The checker uses conservative Markdown rules and can reject ambiguous markup.
 
 ```text
 SKILL Revision: <sha>
@@ -31,24 +30,15 @@ URLs, paths, receipts and profile details out of public reports and PRs.
 
 If measurement is missing, even on a provisional PR, write
 `SKILL Revision: unavailable` and give a non-sensitive reason on a separate
-line. Flag any gaps even if other runs have measurements. Hold the work for
-measurement or separate explicit approval. An explanation or approval does
-not make an unavailable revision pass the required check.
+line. Flag any gaps even if other runs have measurements. Hold the merge
+or report until the missing evidence is available.
 
-From a trusted, reviewed base checkout with the shared task installed,
-check the final text before opening or updating a PR. Have the outer
-reporting process independently check the completed report before delivery.
-Use Bash, sed, mise and Python 3.9+ locally, including in private repositories
-where Actions must stay disabled.
-
-```sh
-mise run 00:skill-revision < pr-body.md
-mise run 00:skill-revision < completion.md
-```
-
-Both checks validate syntax only. Compare the values separately with the
-run records. A passing line cannot prove which content ran, whether a
-private commit exists or whether the report covers every run.
+For the local check, Dot reads the final PR body before merge and the
+completion report before delivery. Confirm that each revision contains
+exactly 40 lowercase hexadecimal digits and matches the skills commit
+recorded for the corresponding run. Check that every run is accounted for.
+Repeat the comparison after any edits. A passing title check does not
+verify the revision.
 
 ### Pull request title
 
