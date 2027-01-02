@@ -168,7 +168,7 @@ class Pilot(unittest.TestCase):
         self.assertRaises(p.Hold, p.main, "pilot")
         self.assertEqual(self.writes, ["push", "pr"])
 
-    def test_local_git_stderr_and_private_remote_errors(self):
+    def test_git_stderr_and_private_push_errors(self):
         with patch.dict(os.environ, {"PATH": "/bin", "HOME": "/tmp"}):
             failed = SimpleNamespace(returncode=128, stdout=b"private stdout", stderr=b"private response")
             with patch.object(p.subprocess, "run", return_value=failed) as run:
@@ -176,7 +176,7 @@ class Pilot(unittest.TestCase):
                     with self.assertRaisesRegex(p.Hold, f"^git {command} exit 128$"):
                         p.git("target", command)
                     self.assertEqual(run.call_args.kwargs["stdout"], p.subprocess.PIPE)
-                    self.assertEqual(run.call_args.kwargs["stderr"], None if command == "init" else p.subprocess.PIPE)
+                    self.assertEqual(run.call_args.kwargs["stderr"], p.subprocess.PIPE if command == "push" else None)
                 run.side_effect = p.subprocess.TimeoutExpired(["git", "private"], 240, stderr=b"private")
                 with self.assertRaisesRegex(p.Hold, "^git push: TimeoutExpired$"):
                     p.git("target", "push")
@@ -205,6 +205,21 @@ class Pilot(unittest.TestCase):
         self.assertRaises(p.Hold, check, 2, commit=p.BASELINE)
         self.assertRaises(p.Hold, check, 2, changes=changes[:-1])
         self.assertRaises(p.Hold, check, 2, changes=changes + [{"path": "x", "status": "remove"}])
+
+
+class SubprocessDiagnostics(unittest.TestCase):
+    def test_build_inherits_stderr_but_signing_keeps_key_errors_private(self):
+        env = {"PATH": "/bin", "HOME": "/tmp", "TEMPLATES_SYNC_APP_PRIVATE_KEY": "fixture"}
+        failed = SimpleNamespace(returncode=1, stdout=b"", stderr=b"fixture")
+        with patch.dict(os.environ, env, clear=True), patch.object(p, "checkout"), \
+                patch.object(p.subprocess, "run", return_value=failed) as run:
+            with self.assertRaisesRegex(p.Hold, "^go build exit 1$"):
+                p.prepare(Path("temporary"))
+            self.assertIsNone(run.call_args.kwargs["stderr"])
+            self.assertNotIn("TEMPLATES_SYNC_APP_PRIVATE_KEY", run.call_args.kwargs["env"])
+            with self.assertRaisesRegex(p.Hold, "^openssl dgst exit 1$"):
+                p.jwt()
+            self.assertEqual(run.call_args.kwargs["stderr"], p.subprocess.PIPE)
 
 
 if __name__ == "__main__":

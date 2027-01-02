@@ -97,7 +97,7 @@ def preflight():
     require(rule.get("type") == "branch" and rule.get("name") == "main", "main only")
 
 
-def run(*args, operation, cwd=None, extra=None, stdin=None, stderr=subprocess.PIPE, codes=(0,)):
+def run(*args, operation, cwd=None, extra=None, stdin=None, stderr=None, codes=(0,)):
     # Keep credentials and runner control files out of children, including Git and Go.
     env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"],
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
@@ -112,8 +112,8 @@ def run(*args, operation, cwd=None, extra=None, stdin=None, stderr=subprocess.PI
 
 
 def git(root, command, *args, extra=None, config=()):
-    # Network commands can echo server responses, and push uses an authorization header.
-    stderr = subprocess.PIPE if command in ("fetch", "push") else None
+    # Only push receives the installation token in an authorization header.
+    stderr = subprocess.PIPE if command == "push" else None
     return run("git", "-c", "core.hooksPath=/dev/null", *config, command, *args,
                operation=f"git {command}", cwd=root, extra=extra, stderr=stderr).stdout.decode().strip()
 
@@ -129,7 +129,7 @@ def checkout(root, url, sha):
 def report(binary, target, command, final=False):
     result = run(str(binary), command, "--target-dir", str(target), "--commit", SOURCE,
                  operation=f"driftline {command}", extra={"GITHUB_TOKEN": os.environ["GITHUB_TOKEN"]},
-                 codes=(0, 1, 2, 3))
+                 stderr=subprocess.PIPE, codes=(0, 1, 2, 3))
     if result.returncode in (1, 3):
         raise Hold(f"driftline {command} exit {result.returncode}. Review the pinned plan in an isolated checkout.")
     obj = json.loads(result.stdout)
@@ -190,7 +190,8 @@ def jwt():
         message.write(body)
         message.flush()
         sig = run("openssl", "dgst", "-sha256", "-sign", "/dev/stdin", message.name,
-                  operation="openssl dgst", stdin=os.environ["TEMPLATES_SYNC_APP_PRIVATE_KEY"].encode()).stdout
+                  operation="openssl dgst", stderr=subprocess.PIPE,
+                  stdin=os.environ["TEMPLATES_SYNC_APP_PRIVATE_KEY"].encode()).stdout
     return (body + b"." + encode(sig)).decode()
 
 
