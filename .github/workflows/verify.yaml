@@ -9,7 +9,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install mise
-        run: curl -fsSL https://mise.run | sh
+        run: |
+          curl -fsSL https://mise.run -o "$RUNNER_TEMP/install-mise.sh"
+          sh "$RUNNER_TEMP/install-mise.sh"
       - name: Install tools
         run: |
           export PATH="$HOME/.local/bin:$PATH"
