@@ -61,7 +61,14 @@ run = '''
 set -euo pipefail
 
 git rev-parse --is-inside-work-tree >/dev/null
-git config --local --unset-all core.hooksPath || true
+git config --local --unset-all core.hooksPath || {
+  status=$?
+  if [[ $status -ne 5 ]]; then
+    echo "Failed to unset local core.hooksPath. Please check Git config locks and permissions, then retry." >&2
+    exit "$status"
+  fi
+  echo "SKIP: local core.hooksPath is already unset"
+}
 
 common_git_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
 hooks_dir="$common_git_dir/hooks"
