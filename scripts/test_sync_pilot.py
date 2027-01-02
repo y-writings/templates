@@ -168,6 +168,29 @@ class Pilot(unittest.TestCase):
         self.assertRaises(p.Hold, p.main, "pilot")
         self.assertEqual(self.writes, ["push", "pr"])
 
+    def test_local_git_stderr_and_private_remote_errors(self):
+        with patch.dict(os.environ, {"PATH": "/bin", "HOME": "/tmp"}):
+            failed = SimpleNamespace(returncode=128, stdout=b"private stdout", stderr=b"private response")
+            with patch.object(p.subprocess, "run", return_value=failed) as run:
+                for command in ("init", "fetch", "push"):
+                    with self.assertRaisesRegex(p.Hold, f"^git {command} exit 128$"):
+                        p.git("target", command)
+                    self.assertEqual(run.call_args.kwargs["stdout"], p.subprocess.PIPE)
+                    self.assertEqual(run.call_args.kwargs["stderr"], None if command == "init" else p.subprocess.PIPE)
+                run.side_effect = p.subprocess.TimeoutExpired(["git", "private"], 240, stderr=b"private")
+                with self.assertRaisesRegex(p.Hold, "^git push: TimeoutExpired$"):
+                    p.git("target", "push")
+
+    def test_failed_driftline_without_json(self):
+        with patch.dict(os.environ, {"PATH": "/bin", "HOME": "/tmp"}):
+            failed = SimpleNamespace(returncode=1, stdout=b"", stderr=b"private token")
+            with patch.object(p.subprocess, "run", return_value=failed) as run:
+                with self.assertRaises(p.Hold) as error:
+                    p.report("binary", "target", "update")
+                self.assertEqual(str(error.exception),
+                                 "driftline update exit 1. Review the pinned plan in an isolated checkout.")
+                self.assertEqual(run.call_args.kwargs["stderr"], p.subprocess.PIPE)
+
     def test_plan_contract(self):
         changes = [{"status": "update", "path": path} for path in p.EXPECTED]
         obj = {"status": "safe", "commit": p.SOURCE, "changes": changes}

@@ -97,18 +97,25 @@ def preflight():
     require(rule.get("type") == "branch" and rule.get("name") == "main", "main only")
 
 
-def run(*args, cwd=None, extra=None, stdin=None, codes=(0,)):
+def run(*args, operation, cwd=None, extra=None, stdin=None, stderr=subprocess.PIPE, codes=(0,)):
     # Keep credentials and runner control files out of children, including Git and Go.
     env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"],
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
            "GIT_TERMINAL_PROMPT": "0", **(extra or {})}
-    result = subprocess.run(args, cwd=cwd, input=stdin, capture_output=True, env=env, timeout=240)
-    require(result.returncode in codes, f"{args[0]} exit {result.returncode}")
+    try:
+        result = subprocess.run(args, cwd=cwd, input=stdin, stdout=subprocess.PIPE, stderr=stderr,
+                                env=env, timeout=240)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise Hold(f"{operation}: {type(error).__name__}") from None
+    require(result.returncode in codes, f"{operation} exit {result.returncode}")
     return result
 
 
-def git(root, *args, extra=None):
-    return run("git", "-c", "core.hooksPath=/dev/null", *args, cwd=root, extra=extra).stdout.decode().strip()
+def git(root, command, *args, extra=None, config=()):
+    # Network commands can echo server responses, and push uses an authorization header.
+    stderr = subprocess.PIPE if command in ("fetch", "push") else None
+    return run("git", "-c", "core.hooksPath=/dev/null", *config, command, *args,
+               operation=f"git {command}", cwd=root, extra=extra, stderr=stderr).stdout.decode().strip()
 
 
 def checkout(root, url, sha):
@@ -121,7 +128,10 @@ def checkout(root, url, sha):
 
 def report(binary, target, command, final=False):
     result = run(str(binary), command, "--target-dir", str(target), "--commit", SOURCE,
-                 extra={"GITHUB_TOKEN": os.environ["GITHUB_TOKEN"]}, codes=(0, 1, 2, 3))
+                 operation=f"driftline {command}", extra={"GITHUB_TOKEN": os.environ["GITHUB_TOKEN"]},
+                 codes=(0, 1, 2, 3))
+    if result.returncode in (1, 3):
+        raise Hold(f"driftline {command} exit {result.returncode}. Review the pinned plan in an isolated checkout.")
     obj = json.loads(result.stdout)
     expected = (0, "unchanged") if final else ((2, "safe") if command == "plan" else (0, "applied"))
     status = result.returncode, obj["status"]
@@ -141,7 +151,7 @@ def prepare(root):
     tool, target, binary = root / "tool", root / "target", root / "driftline"
     checkout(tool, "https://github.com/y-writings/driftline.git", TOOL)
     run("go", "build", "-mod=readonly", "-o", str(binary), "./src/cmd/driftline", cwd=tool,
-        extra={"GOTOOLCHAIN": "go1.26.3", "GOWORK": "off"})
+        operation="go build", extra={"GOTOOLCHAIN": "go1.26.3", "GOWORK": "off"})
     checkout(target, URL, BASE)
     require(json.loads((target / RECORD).read_text())["commit"] == BASELINE
             and json.loads((target / ".github/pr-title.json").read_text()) == {}
@@ -156,9 +166,8 @@ def prepare(root):
             and git(target, "write-tree") == TREE, "unreviewed content or modes")
     # Reproducible commit identity for this one immutable base/tree pair.
     stamp = "2026-12-30T00:00:00Z"
-    head = git(target, "-c", "user.name=" + LOGIN,
-               "-c", f"user.email={BOT}+{LOGIN}@users.noreply.github.com",
-               "commit-tree", TREE, "-p", BASE, "-m", TITLE,
+    head = git(target, "commit-tree", TREE, "-p", BASE, "-m", TITLE,
+               config=("-c", "user.name=" + LOGIN, "-c", f"user.email={BOT}+{LOGIN}@users.noreply.github.com"),
                extra={"GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp})
     require(head == HEAD, "commit mismatch")
     return target
@@ -181,7 +190,7 @@ def jwt():
         message.write(body)
         message.flush()
         sig = run("openssl", "dgst", "-sha256", "-sign", "/dev/stdin", message.name,
-                  stdin=os.environ["TEMPLATES_SYNC_APP_PRIVATE_KEY"].encode()).stdout
+                  operation="openssl dgst", stdin=os.environ["TEMPLATES_SYNC_APP_PRIVATE_KEY"].encode()).stdout
     return (body + b"." + encode(sig)).decode()
 
 
